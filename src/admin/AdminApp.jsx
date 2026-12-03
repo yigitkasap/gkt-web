@@ -1,8 +1,8 @@
-import { useState, useEffect, createContext, useContext } from 'react';
+import { useState, useEffect, createContext, useContext, lazy, Suspense } from 'react';
 import { Routes, Route, NavLink, useNavigate, useLocation, Navigate, Link } from 'react-router-dom';
 import {
   LayoutDashboard, Users, CalendarDays, FileText, Handshake, Mail,
-  Clock, Target, Settings, UserCog, LogOut, Menu, X, ChevronRight, Bell, PanelLeftClose, PanelLeft, Rocket, Image, Gift, KeyRound, CreditCard
+  Clock, Target, Settings, UserCog, LogOut, Menu, X, ChevronRight, Bell, PanelLeftClose, PanelLeft, Image, Gift, KeyRound, CreditCard
 } from 'lucide-react';
 import { api, getToken, isDemoMode } from './adminApi';
 import AdminLogin from './AdminLogin';
@@ -18,7 +18,8 @@ import AdminSettings from './AdminSettings';
 import AdminMilestones from './AdminMilestones';
 import AdminActivities from './AdminActivities';
 import AdminUsers from './AdminUsers';
-import AdminUGZ from './AdminUGZ';
+// UGZ yönetimi panelden gizli (yönetim kararı, Aralık 2026); kod ve veri duruyor, yalnızca /admin/ugz adresiyle açılır.
+const AdminUGZ = lazy(() => import('./AdminUGZ'));
 import AdminMedia from './AdminMedia';
 
 const AuthContext = createContext(null);
@@ -151,7 +152,6 @@ const MENU = [
   { divider: true, group: 'content-start' },
   { path: '/admin/team', label: 'Ekip Üyeleri', icon: Users, group: 'content' },
   { path: '/admin/events', label: 'Etkinlikler', icon: CalendarDays, group: 'content' },
-  { path: '/admin/ugz', label: '18. UGZ', icon: Rocket, group: 'content' },
   { path: '/admin/media', label: 'Medya', icon: Image, group: 'content' },
   { path: '/admin/blog', label: 'Blog & Duyurular', icon: FileText, group: 'content' },
   { path: '/admin/sponsors', label: 'Sponsorlar', icon: Handshake, group: 'content' },
@@ -360,7 +360,7 @@ function AdminLayout() {
                 <Route index element={<AdminDashboard />} />
                 <Route path="team" element={<AdminTeam />} />
                 <Route path="events" element={<AdminEvents />} />
-                <Route path="ugz" element={<AdminUGZ />} />
+                <Route path="ugz" element={<Suspense fallback={null}><AdminUGZ /></Suspense>} />
                 <Route path="media" element={<AdminMedia />} />
                 <Route path="blog" element={<AdminBlog />} />
                 <Route path="sponsors" element={<AdminSponsors />} />
