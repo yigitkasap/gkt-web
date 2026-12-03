@@ -6,6 +6,7 @@ import { fetchTeam, fetchEvents, fetchBlog, fetchSponsors, fetchMilestones, fetc
 import { Helmet } from 'react-helmet-async';
 const AdminApp = lazy(() => import("./admin/AdminApp"));
 const SuperLogin = lazy(() => import("./admin/SuperLogin"));
+const KatilPage = lazy(() => import("./KatilPage"));
 const BlogDetailPage = lazy(() => import('./BlogDetailPage'));
 const ClubCardPage = lazy(() => import('./ClubCardPage'));
 import {
@@ -99,6 +100,8 @@ export default function App() {
       <Routes>
         <Route path="/admin/*" element={<Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-slate-900"><div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" /></div>}><AdminApp /></Suspense>} />
         <Route path="/superadmin" element={<Suspense fallback={null}><SuperLogin /></Suspense>} />
+        {/* Hediye kurası katılım formu: site düzeni dışında (menü/altbilgi/site ayarı isteği yok) */}
+        <Route path="/katil/:token" element={<Suspense fallback={<div className="min-h-screen bg-slate-50" />}><KatilPage /></Suspense>} />
         {/* UGZ sayfası kaldırıldı (Kasım 2026); eski linkler ana sayfaya gider. */}
         <Route path="/ugz" element={<Navigate to="/" replace />} />
         <Route path="/*" element={<SiteDataProvider><MainLayout /></SiteDataProvider>} />

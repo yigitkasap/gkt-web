@@ -6,6 +6,7 @@ User-agent: *
 Disallow: /admin
 Disallow: /superadmin
 Disallow: /api/
+Disallow: /katil/
 Allow: /
 
 # Yapay zeka arama ve asistan tarayıcıları — içerik serbest, panel ve API kapalı
@@ -23,6 +24,7 @@ User-agent: meta-externalagent
 Disallow: /admin
 Disallow: /superadmin
 Disallow: /api/
+Disallow: /katil/
 Allow: /
 
 Sitemap: https://akdenizgkt.com/sitemap.xml

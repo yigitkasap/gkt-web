@@ -272,7 +272,9 @@ if (isProd) {
   // Express 5 + path-to-regexp v8 reject bare '*' — use a regex catch-all instead.
   app.get(/.*/, (req, res, next) => {
     try {
-      const { status, html } = /^\/(admin|superadmin)(\/|$)/.test(req.path) ? renderApp(distPath) : renderPage(req.path, distPath);
+      const { status, html } = /^\/(admin|superadmin)(\/|$)/.test(req.path) ? renderApp(distPath)
+        : /^\/katil\/[A-Za-z0-9_-]{20,64}$/.test(req.path) ? renderApp(distPath, 'Hediye Kurası | Akdeniz GKT')
+        : renderPage(req.path, distPath);
       res.status(status).set('Cache-Control', 'no-cache').type('html').send(html);
     } catch (err) { next(err); }
   });

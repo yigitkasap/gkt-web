@@ -254,7 +254,7 @@ export function renderPage(pathname, distPath) {
 }
 
 // Uygulama yolları: arama motoruna kapalı, anlık görüntü yok.
-export function renderApp(distPath) {
-  const html = template(distPath).replace('</head>', `    <title>Yönetim Paneli | Akdeniz GKT</title>\n    <meta name="robots" content="noindex, nofollow">\n  </head>`);
+export function renderApp(distPath, title = 'Yönetim Paneli | Akdeniz GKT') {
+  const html = template(distPath).replace('</head>', `    <title>${esc(title)}</title>\n    <meta name="robots" content="noindex, nofollow">\n  </head>`);
   return { status: 200, html };
 }
