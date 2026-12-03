@@ -68,9 +68,9 @@ app.use((req, res, next) => {
 });
 
 // Kurallı adres (SEO): www → alan adı, http → https. Yalnızca canlıda ve sayfa isteklerinde (GET/HEAD, /api dışı).
-// http → https yalnızca FORCE_HTTPS=1 ortam değişkeniyle ve vekil sunucu X-Forwarded-Proto: http gönderirse uygulanır.
-// Varsayılan kapalı: LiteSpeed https isteklerinde de "http" gönderiyorsa yönlendirme döngüsü olur. Önce /api/saglik ile
-// canlıda ölç (http ve https adresinden), doğruysa cPanel'de FORCE_HTTPS=1 ekle. Tarayıcılar HSTS ile zaten https'e geçer.
+// http → https yalnızca FORCE_HTTPS=1 ortam değişkeniyle uygulanır (varsayılan kapalı).
+// Canlıda ölçüldü (3 Aralık 2026, /api/saglik): LiteSpeed https isteklerinde X-Forwarded-Proto: https gönderiyor,
+// http isteklerinde başlığı HİÇ göndermiyor. Bu yüzden ölçüt "başlık https değilse" — başlık yoksa da http sayılır.
 const CANONICAL_HOST = 'akdenizgkt.com';
 if (isProd) {
   app.use((req, res, next) => {
@@ -78,7 +78,7 @@ if (isProd) {
     const host = String(req.headers.host || '').toLowerCase();
     const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
     const wrongHost = host === 'www.' + CANONICAL_HOST;
-    const plainHttp = process.env.FORCE_HTTPS === '1' && proto === 'http' && (host === CANONICAL_HOST || wrongHost);
+    const plainHttp = process.env.FORCE_HTTPS === '1' && proto !== 'https' && (host === CANONICAL_HOST || wrongHost);
     if (wrongHost || plainHttp) return res.redirect(301, `https://${CANONICAL_HOST}${req.originalUrl}`);
     next();
   });

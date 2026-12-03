@@ -67,6 +67,8 @@ Yapıldı ve test edildi:
 - `www` → alan adı ve sondaki `/` için 301; `Permissions-Policy` başlığı.
 - `http` → `https`: kod hazır ama **varsayılan kapalı** (`FORCE_HTTPS=1`). Önce canlıda `/api/saglik` ölçülecek
   (LiteSpeed https isteğinde `X-Forwarded-Proto` doğru mu, gerçek IP görünüyor mu); doğruysa cPanel'de değişken eklenir.
+  **Ölçüldü (3 Aralık, canlı):** https → `X-Forwarded-Proto: https`; http → başlık YOK; gerçek IP vekilden geliyor.
+  Koşul "başlık https değilse" olarak düzeltildi (dal `https-yonlendirme`); yayından sonra `FORCE_HTTPS=1` eklenebilir.
 - Vite 5 → 7 (geliştirme araçlarındaki açıklar kapandı, `npm audit` 0).
 Kalan: `sql.js` 1.17 denemesi (bellek düzeltmesiyle birlikte ölçülmeli), K4 iptal.
 
@@ -93,6 +95,8 @@ Hedef: telefonda sayfa başı < 500 KB, LCP < 1,2 sn.
 - **Kod bölme**: `App.jsx` 1.888 → ~650 satır; Hakkımızda, Etkinlikler, Departmanlar, Blog, İletişim, Hediye ve yasal sayfalar `src/pages/` altında ayrı parça; ortak parçalar `src/ortak.jsx`. Menü bağlantısının üstüne gelince / mobil menü açılınca parça önceden iner. Ana JS 106 → 94 KB (gzip).
 - `localStorage` (çerez onayı) try/catch'li; hareket azaltma `anim-slide-up`'ı da kapsıyor.
 - Yerel ölçüm (iPhone, kısıtlı ağ, sıkıştırmasız yerel sunucu): ana sayfa görselleri 3,4 MB → 0,84 MB, LCP 1,18 sn.
+- **Canlı ölçüm (3 Aralık, yayından sonra, iPhone, kısıtlı ağ, sayfanın tamamı kaydırılarak):** ana sayfa 3.964 → 1.046 KB, LCP 2,75 → 1,02 sn;
+  Hakkımızda/Departmanlar/Blog/İletişim ~1.100 → ~230 KB; Etkinlikler 4.432 → 1.550 KB (kalan: geçmiş etkinlik küçük resimleri tam boy iniyor).
 - Kalan: `illustrations.jsx` ana sayfada da kullanıldığı için ana pakette; AdminUGZ temizliği (K2); canlı ölçüm yayından sonra.
 - **Yayın notu**: değişen görseller statik kökte (`akdenizg/public`) servis edildiği için pakette `public/assets/{activities,events,sponsors,og,logo}` ve `public/favicon.ico` da olmalı (`uploads/` ASLA).
 
