@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import {
   Plus, Gift, Loader2, QrCode, Users, Copy, Download, Monitor, Maximize2, X, Lock, Unlock, Trash2,
@@ -8,6 +9,7 @@ import {
 import { api } from './adminApi';
 import { useAuth, useToast, Modal, ConfirmDialog } from './AdminApp';
 import AdminRaffles from './AdminRaffles';
+import DrawShow, { DrawSetup } from './HediyeKuraEkrani';
 
 /* Hediye Kurası — QR ile katılım, canlı takip, kura ve arşiv.
    "Çekiliş" kelimesi kullanılmaz (yönetim kararı): her yerde "hediye kurası". */
@@ -175,6 +177,9 @@ export function KuraDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [edit, setEdit] = useState({ title: '', prize: '' });
   const present = params.get('sunum') === '1';
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const [show, setShow] = useState(null);   // { results, seconds, startAtEnd }
 
   const load = useCallback(() => api.getKura(id).then(setKura).catch(() => { toast('Kura bulunamadı', 'error'); navigate('/admin/hediye'); }), [id]);
   const loadRows = useCallback(() => api.getKuraKatilimcilar(id).then(setRows).catch(() => {}), [id]);
@@ -220,6 +225,23 @@ export function KuraDetail() {
     catch (err) { toast(err.message, 'error'); }
   };
 
+  const results = useMemo(() => ({
+    winners: (kura?.results || []).filter(r => r.kind === 'asil'),
+    backups: (kura?.results || []).filter(r => r.kind === 'yedek'),
+  }), [kura]);
+  const pool = useMemo(() => rows.map(r => shortName(r.full_name)), [rows]);
+
+  const startDraw = async ({ winner_count, backup_count, seconds }) => {
+    setDrawing(true);
+    try {
+      const r = await api.drawKura(id, { winner_count, backup_count });
+      setSetupOpen(false);
+      setShow({ results: { winners: r.winners, backups: r.backups }, seconds, startAtEnd: false });
+      load();
+    } catch (err) { toast(err.message, 'error'); }
+    finally { setDrawing(false); }
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('tr');
     return q ? rows.filter(r => `${r.full_name} ${r.student_no} ${r.department}`.toLocaleLowerCase('tr').includes(q)) : rows;
@@ -245,10 +267,32 @@ export function KuraDetail() {
           {!drawn && !kura.purged_at && (status === 'acik'
             ? <button disabled={busy} onClick={() => setDurum('kapali')} className="flex items-center gap-2 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-semibold"><Lock className="w-4 h-4" /> Katılımı kapat</button>
             : <button disabled={busy} onClick={() => setDurum('acik')} className="flex items-center gap-2 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold"><Unlock className="w-4 h-4" /> Katılımı aç</button>)}
-          <button disabled title="Aşama 4'te eklenecek" className="flex items-center gap-2 px-3 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold opacity-40 cursor-not-allowed"><Dice5 className="w-4 h-4" /> Kurayı çek</button>
+          {!drawn && <button onClick={() => setSetupOpen(true)} disabled={!count} title={count ? '' : 'Henüz katılımcı yok'} className="flex items-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white rounded-lg text-sm font-semibold"><Dice5 className="w-4 h-4" /> Kurayı çek</button>}
           {['admin', 'koordinator'].includes(user.role) && <button onClick={() => setConfirm({ type: 'kura' })} className="p-2 border border-gray-200 rounded-lg text-red-600 hover:bg-red-50" title="Kurayı sil" aria-label="Kurayı sil"><Trash2 className="w-4 h-4" /></button>}
         </div>
       </div>
+
+      {drawn && results.winners.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="font-semibold text-slate-800">Sonuç <span className="font-normal text-slate-500">· {fmtDate(kura.drawn_at)}</span></p>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => setShow({ results, seconds: 3, startAtEnd: true })} className="flex items-center gap-2 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold"><Maximize2 className="w-4 h-4" /> Sonuç ekranı</button>
+              <button onClick={() => setShow({ results, seconds: 3, startAtEnd: false })} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-slate-700 hover:bg-gray-50"><RefreshCw className="w-4 h-4" /> Gösteriyi yeniden oynat</button>
+            </div>
+          </div>
+          <div className="mt-3 grid sm:grid-cols-2 gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Kazananlar</p>
+              <ol className="space-y-1 text-sm">{results.winners.map(w => <li key={w.position} className="flex gap-2"><span className="w-6 text-slate-500 tabular-nums">{w.position}.</span><span className="text-slate-800 font-medium">{w.full_name}</span><span className="text-slate-500">· {w.department}</span></li>)}</ol>
+            </div>
+            {results.backups.length > 0 && <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Yedekler (sırayla)</p>
+              <ol className="space-y-1 text-sm">{results.backups.map(w => <li key={w.position} className="flex gap-2"><span className="w-6 text-slate-500 tabular-nums">{w.position}.</span><span className="text-slate-700">{w.full_name}</span><span className="text-slate-500">· {w.department}</span></li>)}</ol>
+            </div>}
+          </div>
+        </div>
+      )}
 
       {status === 'acik' && kura.opened_at && <p className="text-xs text-slate-500">Katılım {fmtDate(kura.opened_at)} itibarıyla açık; {kura.katilim_saat} saat sonra kendiliğinden kapanır.</p>}
       {kura.purged_at && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Bu kuranın katılımcı kayıtları saklama süresi (30 gün) dolduğu için silindi.</p>}
@@ -335,6 +379,9 @@ export function KuraDetail() {
         </div>
       </div>
 
+      <DrawSetup open={setupOpen} onClose={() => setSetupOpen(false)} participantCount={count} busy={drawing} onStart={startDraw} />
+      {show && <DrawShow kura={kura} results={show.results} pool={pool} seconds={show.seconds} startAtEnd={show.startAtEnd} onClose={() => setShow(null)} />}
+
       <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Kurayı düzenle">
         <div className="space-y-4">
           <div><label htmlFor="hk-e-title" className="block text-sm font-medium text-slate-700 mb-1">Kura adı</label><input id="hk-e-title" value={edit.title} onChange={e => setEdit(v => ({ ...v, title: e.target.value }))} maxLength={120} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" /></div>
@@ -366,7 +413,7 @@ function Presentation({ kura, status, count, feed, qr, onClose }) {
   const toggleFs = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else ref.current?.requestFullscreen?.().catch(() => {}); };
   const open = status === 'acik';
 
-  return (
+  return createPortal(
     <div ref={ref} className="fixed inset-0 z-[100] bg-slate-950 text-white overflow-hidden flex flex-col" style={{ fontFamily: "'DM Sans', system-ui, sans-serif" }}>
       <div className="absolute -top-40 -right-40 w-[40rem] h-[40rem] rounded-full bg-red-600/25 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-48 -left-40 w-[36rem] h-[36rem] rounded-full bg-red-700/15 blur-3xl pointer-events-none" />
@@ -420,6 +467,7 @@ function Presentation({ kura, status, count, feed, qr, onClose }) {
         </div>
       </div>
       <p className="relative text-center text-white/50 text-[0.9vw] pb-[2vh]">Hediyeler nakit değildir. Kura bu etkinlikte, yalnızca katılımcılar arasında yapılır.</p>
-    </div>
+    </div>,
+    document.body
   );
 }

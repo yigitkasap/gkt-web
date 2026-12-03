@@ -166,6 +166,14 @@ export const api = {
     if (isDemoMode()) throw new Error(DEMO_WRITE_ERROR);
     return request(`${API}/hediye-kurasi/${id}/durum`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ status }) });
   },
+  drawKura: (id, data) => {
+    if (isDemoMode()) throw new Error(DEMO_WRITE_ERROR);
+    return request(`${API}/hediye-kurasi/${id}/cek`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(data) });
+  },
+  saveKura: (id, name) => {
+    if (isDemoMode()) throw new Error(DEMO_WRITE_ERROR);
+    return request(`${API}/hediye-kurasi/${id}/kaydet`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ name }) });
+  },
   getKuraCanli: (id, after = 0) => request(`${API}/hediye-kurasi/${id}/canli?after=${after}`, { headers: authHeaders() }),
   getKuraKatilimcilar: (id) => request(`${API}/hediye-kurasi/${id}/katilimcilar`, { headers: authHeaders() }),
   deleteKuraKatilimci: (id, eid) => {
