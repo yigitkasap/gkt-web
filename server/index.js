@@ -9,7 +9,7 @@ import { fileURLToPath } from 'url';
 import sharp from 'sharp';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { requireAuth } from './auth.js';
+import { requireAuth, optionalAuth } from './auth.js';
 import { renderPage, renderApp } from './seo.js';
 
 // Import routes
@@ -137,14 +137,10 @@ if (!fs.existsSync(uploadDir)) {
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 const ALLOWED_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadDir),
-  filename: (req, file, cb) => {
-    const safeName = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}`;
-    const ext = path.extname(file.originalname).toLowerCase();
-    cb(null, safeName + ext);
-  }
-});
+// Ham dosya diske yazılmaz (uploads herkese açık): bellekte tutulur, sharp ile yeniden kodlanıp öyle kaydedilir.
+const storage = multer.memoryStorage();
+// Piksel sınırı: 5 MB'lık bir PNG bile 16k×16k açılıp ~1 GB bellek isteyebilir (LVE sınırında süreç düşer).
+const MAX_INPUT_PIXELS = 40_000_000;
 
 const upload = multer({
   storage,
@@ -171,7 +167,8 @@ app.use('/api/hediye-kurasi', hediyeKurasiRoutes);
 purgeOldEntries();
 setInterval(purgeOldEntries, 6 * 3600e3).unref();
 app.use('/api/settings', settingsRoutes);
-app.use('/api/messages', (req, res, next) => { if (req.method === 'POST' && !req.headers.authorization) messageLimiter(req, res, next); else next(); }, messagesRoutes);
+// Sahte bir Authorization başlığı sınırı atlatmasın: yalnızca GEÇERLİ oturum muaf
+app.use('/api/messages', (req, res, next) => { if (req.method === 'POST' && !optionalAuth(req)) messageLimiter(req, res, next); else next(); }, messagesRoutes);
 app.use('/api/milestones', milestonesRoutes);
 app.use('/api/activities', activitiesRoutes);
 app.use('/api/ugz', ugzRoutes);
@@ -185,7 +182,6 @@ app.post('/api/upload', requireAuth, uploadLimiter, upload.single('file'), async
   // Path traversal check
   const origName = req.file.originalname || '';
   if (origName.includes('..') || origName.includes('/') || origName.includes('\\')) {
-    if (req.file.path) fs.unlinkSync(req.file.path);
     return res.status(400).json({ error: 'Geçersiz dosya adı' });
   }
 
@@ -196,17 +192,19 @@ app.post('/api/upload', requireAuth, uploadLimiter, upload.single('file'), async
   const filePath = path.join(uploadDir, fileName);
 
   try {
-    const input = req.file.path || req.file.buffer;
+    const opts = { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'error' };
+    const meta = await sharp(req.file.buffer, opts).metadata();   // içerik gerçekten görsel mi
+    if (!['jpeg', 'png', 'webp'].includes(meta.format)) return res.status(400).json({ error: 'Geçersiz görsel dosyası' });
     if (isPng) {
-      await sharp(input).resize(1200, null, { withoutEnlargement: true }).png({ quality: 85 }).toFile(filePath);
+      await sharp(req.file.buffer, opts).resize(1200, null, { withoutEnlargement: true }).png({ quality: 85 }).toFile(filePath);
     } else {
-      await sharp(input).resize(1200, null, { withoutEnlargement: true }).jpeg({ quality: 80 }).rotate().toFile(filePath);
+      await sharp(req.file.buffer, opts).rotate().resize(1200, null, { withoutEnlargement: true }).jpeg({ quality: 80 }).toFile(filePath);
     }
-    if (req.file.path) fs.unlinkSync(req.file.path);
-
     res.json({ path: '/assets/uploads/' + fileName });
-  } catch {
-    res.status(500).json({ error: 'Görsel işleme hatası' });
+  } catch (e) {
+    try { fs.unlinkSync(filePath); } catch { /* yazılmamış */ }
+    const tooBig = /pixel limit|exceeds/i.test(e?.message || '');
+    res.status(400).json({ error: tooBig ? 'Görselin çözünürlüğü çok yüksek (en fazla 40 megapiksel)' : 'Görsel okunamadı' });
   }
 });
 
