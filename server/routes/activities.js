@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import db from '../db.js';
 import { requireAuth, requireAdmin, requireKoordinator } from '../auth.js';
-import { validateAssetPath } from '../validate.js';
+import { validateAssetPath, checkFields } from '../validate.js';
 
 const router = Router();
 
@@ -14,6 +14,7 @@ router.get('/', (req, res) => {
 // POST /api/activities — editor+
 router.post('/', requireKoordinator, (req, res) => {
   const { title, description, image_path, icon_name, sort_order } = req.body;
+  { const e = checkFields(req.body, { title: 200, description: 3000, image_path: 300, icon_name: 50 }); if (e) return res.status(400).json({ error: e }); }
   if (!title) return res.status(400).json({ error: 'Başlık gerekli' });
   if (image_path && !validateAssetPath(image_path)) return res.status(400).json({ error: 'Geçersiz görsel yolu' });
 
@@ -31,6 +32,7 @@ router.put('/:id', requireKoordinator, (req, res) => {
   if (!existing) return res.status(404).json({ error: 'Aktivite bulunamadı' });
 
   const { title, description, image_path, icon_name, sort_order } = req.body;
+  { const e = checkFields(req.body, { title: 200, description: 3000, image_path: 300, icon_name: 50 }); if (e) return res.status(400).json({ error: e }); }
   if (image_path && !validateAssetPath(image_path)) return res.status(400).json({ error: 'Geçersiz görsel yolu' });
   db.prepare('UPDATE activities SET title=?, description=?, image_path=?, icon_name=?, sort_order=? WHERE id=?').run(
     title ?? existing.title, description ?? existing.description, image_path ?? existing.image_path,

@@ -1480,7 +1480,7 @@ function LegalPageLayout({ title, children, navigate }) {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   PAGE: ÇEKİLİŞ SONUÇLARI
+   PAGE: HEDİYE KURASI ARŞİVİ
    ══════════════════════════════════════════════════════════════ */
 function HediyePage({ active, navigate }) {
   const [raffles, setRaffles] = useState(null);

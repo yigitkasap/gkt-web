@@ -2,7 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import db from '../db.js';
-import { generateToken, requireAuth, requireAdmin, tokenBlacklist } from '../auth.js';
+import { generateToken, requireAuth, requireAdmin, revokeToken } from '../auth.js';
 import { sanitize, validateEmail, validateRole, validateDepartment, pickFields } from '../validate.js';
 
 const router = Router();
@@ -10,24 +10,33 @@ const SUPER_ADMIN_ID = 1;
 // Şifre kuralı (panel ipuçlarıyla aynı): 10-128 karakter.
 const validNewPassword = (p) => typeof p === 'string' && p.length >= 10 && p.length <= 128;
 
-// Brute force protection
-const loginAttempts = new Map();
-function checkLoginRate(ip) {
+/* Giriş denemesi sınırı (Aralık 2026, Faz 1):
+   - Yalnızca BAŞARISIZ denemeler sayılır; kampüs ağında aynı IP'yi paylaşan ekip, başarılı girişlerle kilitlenmez.
+   - IP başına 15 dakikada 20, kullanıcı adı başına 15 dakikada 8 başarısız deneme.
+   - Başarılı giriş o hesabın sayacını sıfırlar. */
+const WINDOW_MS = 15 * 60000;
+const IP_LIMIT = 20;
+const ACCOUNT_LIMIT = 8;
+const failsByIp = new Map();
+const failsByAccount = new Map();
+function recent(map, key) {
   const now = Date.now();
-  const entry = loginAttempts.get(ip);
-  if (entry) {
-    entry.attempts = entry.attempts.filter(t => now - t < 900000); // 15 min window
-    if (entry.attempts.length >= 5) return false;
-    entry.attempts.push(now);
-  } else {
-    loginAttempts.set(ip, { attempts: [now] });
-  }
-  // Cleanup old entries every 100 calls
-  if (loginAttempts.size > 1000) {
-    for (const [k, v] of loginAttempts) { if (v.attempts.every(t => now - t > 900000)) loginAttempts.delete(k); }
-  }
-  return true;
+  const list = (map.get(key) || []).filter(t => now - t < WINDOW_MS);
+  if (list.length) map.set(key, list); else map.delete(key);
+  return list;
 }
+function recordFail(ip, account) {
+  const now = Date.now();
+  failsByIp.set(ip, [...recent(failsByIp, ip), now]);
+  if (account) failsByAccount.set(account, [...recent(failsByAccount, account), now]);
+  if (failsByIp.size + failsByAccount.size > 5000) {
+    for (const k of [...failsByIp.keys()]) recent(failsByIp, k);
+    for (const k of [...failsByAccount.keys()]) recent(failsByAccount, k);
+  }
+}
+const loginBlocked = (ip, account) => recent(failsByIp, ip).length >= IP_LIMIT || (account && recent(failsByAccount, account).length >= ACCOUNT_LIMIT);
+// Kullanıcı yoksa da bcrypt çalışır: yanıt süresinden kullanıcı adının var olup olmadığı anlaşılmaz.
+const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 10);
 
 // Super-login rate limiter
 const superLoginAttempts = new Map();
@@ -50,17 +59,20 @@ function checkSuperRate(ip) {
 router.post('/login', (req, res) => {
   try {
     const ip = req.ip || 'unknown';
-    if (!checkLoginRate(ip)) return res.status(429).json({ error: 'Çok fazla giriş denemesi. 15 dakika sonra tekrar dene.' });
-
-    const username = sanitize(req.body.username, 50);
-    const password = req.body.password;
-    if (!username || !password) return res.status(400).json({ error: 'Kullanıcı adı ve şifre gerekli' });
+    const username = sanitize(req.body?.username, 50);
+    const password = req.body?.password;
+    const account = username.toLowerCase();
+    if (loginBlocked(ip, account)) return res.status(429).json({ error: 'Çok fazla hatalı giriş denemesi. 15 dakika sonra tekrar dene.' });
+    if (!username || typeof password !== 'string' || !password) return res.status(400).json({ error: 'Kullanıcı adı ve şifre gerekli' });
     if (password.length > 128) return res.status(400).json({ error: 'Geçersiz şifre' });
 
     const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
-    if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    const ok = bcrypt.compareSync(password, user ? user.password_hash : DUMMY_HASH);
+    if (!user || !ok) {
+      recordFail(ip, account);
       return res.status(401).json({ error: 'Geçersiz kullanıcı adı veya şifre' });
     }
+    failsByAccount.delete(account);
 
     const token = generateToken(user);
     res.json({ token, user: { id: user.id, username: user.username, role: user.role, display_name: user.display_name, department: user.department } });
@@ -72,7 +84,7 @@ router.post('/super-login', (req, res) => {
     const ip = req.ip || 'unknown';
     if (!checkSuperRate(ip)) return res.status(429).json({ error: 'Çok fazla deneme. 1 saat sonra tekrar dene.' });
 
-    const { secret, new_password } = req.body;
+    const { secret, new_password } = req.body || {};
     const RECOVERY_SECRET = process.env.RECOVERY_SECRET;
     const given = Buffer.from(String(secret || ''));
     const expected = Buffer.from(String(RECOVERY_SECRET || ''));
@@ -85,8 +97,11 @@ router.post('/super-login', (req, res) => {
     const superAdmin = db.prepare('SELECT * FROM users WHERE id = ?').get(SUPER_ADMIN_ID);
     if (!superAdmin) return res.status(500).json({ error: 'Süper admin bulunamadı' });
 
-    if (new_password && new_password.trim() && new_password.trim().length >= 8) {
-      const hash = bcrypt.hashSync(new_password.trim(), 10);
+    if (new_password != null && new_password !== '' && !validNewPassword(String(new_password).trim())) {
+      return res.status(400).json({ error: 'Yeni şifre 10-128 karakter olmalı' });
+    }
+    if (new_password && String(new_password).trim()) {
+      const hash = bcrypt.hashSync(String(new_password).trim(), 10);
       db.prepare('UPDATE users SET password_hash = ?, token_version = COALESCE(token_version, 0) + 1 WHERE id = ?').run(hash, SUPER_ADMIN_ID);
     }
 
@@ -104,15 +119,8 @@ router.get('/me', requireAuth, (req, res) => {
 });
 
 router.post('/logout', requireAuth, (req, res) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader) {
-    const token = authHeader.split(' ')[1];
-    tokenBlacklist.add(token);
-    // Hold the token in the blacklist until its JWT expiry (24h matches generateToken)
-    // so a stolen-after-logout token can't be reused for the rest of its lifetime.
-    const t = setTimeout(() => tokenBlacklist.delete(token), 24 * 3600000);
-    if (typeof t.unref === 'function') t.unref();
-  }
+  const token = req.headers.authorization?.split(' ')[1];
+  if (token) revokeToken(token);
   res.json({ success: true });
 });
 

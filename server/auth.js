@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import db from './db.js';
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -6,8 +7,26 @@ if (!JWT_SECRET || JWT_SECRET.length < 20) {
   console.error('CRITICAL: JWT_SECRET is missing or too short. Set a strong secret in .env');
 }
 
-// Token blacklist (logout invalidation)
-export const tokenBlacklist = new Set();
+/* Çıkış yapılan oturumlar (Aralık 2026, Faz 1): önceden yalnızca bellekteydi, sunucu yeniden başlayınca
+   çıkış yapılmış token 24 saat boyunca yeniden geçerli oluyordu. Artık token'ın SHA-256 özeti, süresi
+   dolana kadar veritabanında tutulur. Bellekteki küme yalnızca hızlı kontrol içindir. */
+const tokenHash = (t) => crypto.createHash('sha256').update(t).digest('hex');
+const revoked = new Set();
+try {
+  const nowSec = Math.floor(Date.now() / 1000);
+  db.prepare('DELETE FROM revoked_tokens WHERE expires_at < ?').run(nowSec);
+  for (const r of db.prepare('SELECT token_hash FROM revoked_tokens').all()) revoked.add(r.token_hash);
+} catch (e) { console.error('[auth] çıkış listesi yüklenemedi:', e.message); }
+
+export function revokeToken(token) {
+  const decoded = jwt.decode(token);
+  const exp = decoded?.exp || Math.floor(Date.now() / 1000) + 24 * 3600;
+  const h = tokenHash(token);
+  revoked.add(h);
+  try { db.prepare('INSERT OR REPLACE INTO revoked_tokens (token_hash, expires_at) VALUES (?, ?)').run(h, exp); } catch (e) { console.error('[auth] çıkış kaydedilemedi:', e.message); }
+  const t = setTimeout(() => revoked.delete(h), Math.max(0, exp * 1000 - Date.now()) + 1000);
+  if (typeof t.unref === 'function') t.unref();
+}
 
 export function generateToken(user) {
   // Never sign with an empty secret — a missing JWT_SECRET must fail loudly, not issue weak tokens.
@@ -28,7 +47,7 @@ export function generateToken(user) {
 function resolveUser(authHeader) {
   if (!JWT_SECRET || !authHeader || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.split(' ')[1];
-  if (tokenBlacklist.has(token)) return null;
+  if (!token || revoked.has(tokenHash(token))) return null;
   let decoded;
   try { decoded = jwt.verify(token, JWT_SECRET); } catch { return null; }
   const user = db.prepare('SELECT id, username, role, department, display_name, token_version FROM users WHERE id = ?').get(decoded.id);

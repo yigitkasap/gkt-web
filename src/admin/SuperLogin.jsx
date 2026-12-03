@@ -50,7 +50,7 @@ export default function SuperLogin() {
           type="password"
           value={newPassword}
           onChange={e => setNewPassword(e.target.value)}
-          placeholder="Yeni Şifre (opsiyonel)"
+          placeholder="Yeni şifre (isteğe bağlı, en az 10 karakter)"
           className="w-full px-4 py-3 bg-zinc-900 border border-zinc-800 rounded-lg text-white text-sm placeholder-zinc-600 focus:outline-none focus:border-red-600 transition"
         />
         <button

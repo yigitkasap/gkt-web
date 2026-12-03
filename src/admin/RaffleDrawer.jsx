@@ -271,7 +271,7 @@ export default function RaffleDrawer({ open, onClose, raffleName, onSaveWinner, 
 
   const exportResults = () => {
     if (!winners.length && !backups.length) return;
-    let content = `ÇEKİLİŞ SONUÇLARI\n${raffleName || ''}\n${new Date().toLocaleString('tr-TR')}\n\n`;
+    let content = `HEDİYE KURASI SONUÇLARI\n${raffleName || ''}\n${new Date().toLocaleString('tr-TR')}\n\n`;
     if (winners.length) content += `KAZANANLAR\n${winners.map((w, i) => `${i + 1}. ${w}`).join('\n')}\n\n`;
     if (backups.length) content += `YEDEKLER\n${backups.map((b, i) => `${i + 1}. Yedek: ${b}`).join('\n')}\n`;
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });

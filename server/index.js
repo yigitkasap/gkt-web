@@ -61,6 +61,28 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
 }));
 
+// Tarayıcı özellikleri: sitenin kullanmadığı kamera, mikrofon, konum vb. kapalı (Aralık 2026, Faz 1)
+app.use((req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()');
+  next();
+});
+
+// Kurallı adres (SEO): www → alan adı, http → https. Yalnızca canlıda ve sayfa isteklerinde (GET/HEAD, /api dışı).
+// http → https yalnızca vekil sunucu X-Forwarded-Proto: http gönderirse uygulanır; başlık yoksa hiçbir şey yapılmaz
+// (yönlendirme döngüsü riski olmasın). Tarayıcılar ayrıca HSTS ile ilk ziyaretten sonra https'e kendileri geçer.
+const CANONICAL_HOST = 'akdenizgkt.com';
+if (isProd) {
+  app.use((req, res, next) => {
+    if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api/')) return next();
+    const host = String(req.headers.host || '').toLowerCase();
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    const wrongHost = host === 'www.' + CANONICAL_HOST;
+    const plainHttp = proto === 'http' && (host === CANONICAL_HOST || wrongHost);
+    if (wrongHost || plainHttp) return res.redirect(301, `https://${CANONICAL_HOST}${req.originalUrl}`);
+    next();
+  });
+}
+
 // CORS
 app.use(cors({
   origin: isProd ? (process.env.CORS_ORIGIN || 'https://akdenizgkt.com') : 'http://localhost:5173',
@@ -91,10 +113,11 @@ app.use('/api/', rateLimit({
   legacyHeaders: false,
 }));
 
-// Auth rate limit
+// Auth rate limit — kaba bir taşkın sınırı. Asıl koruma routes/auth.js'te: yalnızca başarısız denemeler sayılır
+// (IP ve hesap başına). Kampüs ağında aynı IP'yi paylaşan ekip başarılı girişlerle kilitlenmesin diye 15/dk.
 const authLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: isDev ? 50 : 5,
+  max: isDev ? 50 : 15,
   message: { error: 'Çok fazla giriş denemesi. Lütfen bekleyin.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -232,6 +255,15 @@ app.get(/.*/, (req, res, next) => {
   if (p !== '/clubcard' && CLUBCARD_ALIAS.test(p)) return res.redirect(301, '/clubcard');
   next();
 });
+// Sondaki / : /hakkimizda/ → /hakkimizda (aynı sayfanın iki adresi olmasın). Sorgu dizgesi korunur.
+app.get(/.*/, (req, res, next) => {
+  if (req.path.length > 1 && req.path.endsWith('/') && !req.path.startsWith('/api/')) {
+    const q = req.originalUrl.slice(req.path.length);
+    // Baştaki çoklu / teke indirilir: //ornek.com/ gibi bir adres dış siteye yönlendirmeye dönüşmesin
+    return res.redirect(301, '/' + req.path.replace(/^\/+|\/+$/g, '') + q);
+  }
+  next();
+});
 // /clubcard menüde ve sitemap'te yok: yalnızca link ve QR ile açılır (yönetim kararı, Kasım 2026).
 
 // UGZ sayfası kaldırıldı (Kasım 2026) — eski linkler ana sayfaya.
@@ -282,6 +314,8 @@ if (isProd) {
 
 // ═══════ GLOBAL ERROR HANDLER ═══════
 app.use((err, req, res, next) => {
+  if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Geçersiz istek gövdesi (JSON okunamadı)' });
+  if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'İstek çok büyük' });
   console.error(err.stack);
   res.status(500).json({ error: isProd ? 'Sunucu hatası.' : err.message });
 });

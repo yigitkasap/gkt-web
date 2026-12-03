@@ -114,7 +114,7 @@ export default function BlogDetailPage() {
             className="blog-content max-w-none text-slate-600 leading-relaxed [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:mt-10 [&_h2]:mb-4 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-slate-800 [&_h3]:mt-8 [&_h3]:mb-3 [&_p]:mb-4 [&_p]:leading-relaxed [&_strong]:text-slate-800 [&_strong]:font-semibold [&_em]:italic [&_a]:text-red-500 [&_a]:underline [&_a]:underline-offset-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-4 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-4 [&_ol]:space-y-1 [&_li]:text-slate-600 [&_hr]:border-gray-200 [&_hr]:my-8"
             style={{ fontFamily: "'DM Sans', sans-serif" }}
             dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(post.content || '<p>İçerik henüz eklenmedi.</p>', {
-              ALLOWED_TAGS: ['h2', 'h3', 'h4', 'p', 'strong', 'em', 'a', 'ul', 'ol', 'li', 'br', 'hr', 'span', 'blockquote'],
+              ALLOWED_TAGS: ['h2', 'h3', 'h4', 'p', 'strong', 'b', 'em', 'i', 'u', 'a', 'ul', 'ol', 'li', 'br', 'hr', 'span', 'div', 'blockquote', 'code'],
               ALLOWED_ATTR: ['href', 'target', 'rel', 'class'],
               ADD_ATTR: ['target'],
               ALLOW_DATA_ATTR: false,

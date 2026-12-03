@@ -383,9 +383,20 @@ db.exec(`
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(katilimci_id, oturum)
   );
+
+  CREATE TABLE IF NOT EXISTS revoked_tokens (
+    token_hash TEXT PRIMARY KEY,
+    expires_at INTEGER NOT NULL
+  );
 `);
 
 // ═══════ MIGRATIONS ═══════
+
+// Migration (Aralık 2026): departman adı tek yazım — "Etkinlik ve Organizasyon" → "Etkinlik ve Org." (panel listeleriyle aynı).
+// Direktör yetkisi departman eşleşmesine bakar; farklı yazım eşleşmeyi bozuyordu.
+for (const t of ['users', 'team_members', 'blog_posts']) {
+  try { db.prepare(`UPDATE ${t} SET department = 'Etkinlik ve Org.' WHERE department = 'Etkinlik ve Organizasyon'`).run(); } catch {}
+}
 
 // Migration: add department column to users if not exists
 try { db.exec('ALTER TABLE users ADD COLUMN department TEXT'); } catch {}

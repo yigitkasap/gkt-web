@@ -98,6 +98,23 @@ function attendance(katilimciId, n, oturum) {
   return { oturum, oturum_sayisi: n, katildigi, kurada: katildigi >= n };
 }
 
+/* Salon kodu yanlış deneme sınırı (Aralık 2026, Faz 1): linki ele geçiren biri 4 haneli kodu deneme yoluyla bulamasın.
+   Kura + IP başına 15 dakikada 30 yanlış kod. Kampüs ağında yüzlerce kişi aynı IP'den gelse de yanlış yazım sayısı
+   bunun çok altında kalır; tek IP'den kodu bulmak 12 saatlik kura süresinde pratikte mümkün olmaz. */
+const CODE_WINDOW_MS = 15 * 60e3;
+const CODE_FAIL_LIMIT = 30;
+const codeFails = new Map();
+function codeFailCount(key) {
+  const t = Date.now();
+  const list = (codeFails.get(key) || []).filter(x => t - x < CODE_WINDOW_MS);
+  if (list.length) codeFails.set(key, list); else codeFails.delete(key);
+  return list.length;
+}
+function recordCodeFail(key) {
+  codeFails.set(key, [...(codeFails.get(key) || []), Date.now()]);
+  if (codeFails.size > 5000) for (const k of [...codeFails.keys()]) codeFailCount(k);
+}
+
 function publicKura(req, res) {
   if (!TOKEN_RE.test(req.params.token)) { res.status(404).json({ error: 'Hediye kurası bulunamadı' }); return null; }
   const k = autoClose(db.prepare('SELECT * FROM hediye_kuralari WHERE token = ?').get(req.params.token));
@@ -122,7 +139,9 @@ router.post('/k/:token/katil', joinLimiter, (req, res) => {
   const department = clean(b.department, 100);
   const room_code = clean(String(b.room_code ?? ''), 10);
 
-  if (room_code !== k.room_code) return res.status(400).json({ error: 'Salon kodu hatalı. Ekrandaki 4 haneli kodu gir.', field: 'room_code' });
+  const failKey = `${k.id}|${req.ip || 'unknown'}`;
+  if (codeFailCount(failKey) >= CODE_FAIL_LIMIT) return res.status(429).json({ error: 'Çok fazla hatalı salon kodu denendi. 15 dakika sonra tekrar dene.', field: 'room_code' });
+  if (room_code !== k.room_code) { recordCodeFail(failKey); return res.status(400).json({ error: 'Salon kodu hatalı. Ekrandaki 4 haneli kodu gir.', field: 'room_code' }); }
   if (full_name.length < 3 || !full_name.includes(' ')) return res.status(400).json({ error: 'Adını ve soyadını yaz.', field: 'full_name' });
   if (!/^\d{6,15}$/.test(student_no)) return res.status(400).json({ error: 'Öğrenci numarası 6–15 rakam olmalı.', field: 'student_no' });
   if (department.length < 2) return res.status(400).json({ error: 'Bölümünü yaz.', field: 'department' });
