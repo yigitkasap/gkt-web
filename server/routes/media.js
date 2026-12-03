@@ -52,6 +52,8 @@ function getMimeType(ext) {
 // Hardcoded site assets used in App.jsx/components (not in DB)
 const HARDCODED_ASSETS = [
   '/assets/logo_gkt.png',
+  '/assets/logo/gkt-128.webp',
+  '/assets/logo/gkt-512.webp',
   '/assets/ugz/ugz-17-kapak.jpg',
 ];
 

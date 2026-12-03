@@ -226,20 +226,20 @@ app.post('/api/upload', requireAuth, uploadLimiter, upload.single('file'), async
   }
 
   const baseName = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}`;
-  const isPng = req.file.mimetype === 'image/png';
-  const ext = isPng ? '.png' : '.jpg';
-  const fileName = baseName + ext;
-  const filePath = path.join(uploadDir, fileName);
+  let filePath = null;
 
   try {
     const opts = { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'error' };
     const meta = await sharp(req.file.buffer, opts).metadata();   // içerik gerçekten görsel mi
     if (!['jpeg', 'png', 'webp'].includes(meta.format)) return res.status(400).json({ error: 'Geçersiz görsel dosyası' });
-    if (isPng) {
-      await sharp(req.file.buffer, opts).resize(1200, null, { withoutEnlargement: true }).png({ quality: 85 }).toFile(filePath);
-    } else {
-      await sharp(req.file.buffer, opts).rotate().resize(1200, null, { withoutEnlargement: true }).jpeg({ quality: 80 }).toFile(filePath);
-    }
+    // Saydamlığı gerçekten olan görsel (logo vb.) PNG kalır; saydamlık yoksa fotoğraftır → JPEG
+    // (PNG olarak yüklenmiş fotoğraflar 1 MB'ı aşıyordu; JPEG'te ~100 KB).
+    const saydam = meta.hasAlpha && !(await sharp(req.file.buffer, opts).stats()).isOpaque;
+    const fileName = baseName + (saydam ? '.png' : '.jpg');
+    filePath = path.join(uploadDir, fileName);
+    const img = sharp(req.file.buffer, opts).rotate().resize(1200, null, { withoutEnlargement: true });
+    if (saydam) await img.png({ compressionLevel: 9, adaptiveFiltering: true }).toFile(filePath);
+    else await img.flatten({ background: '#ffffff' }).jpeg({ quality: 80, mozjpeg: true, progressive: true }).toFile(filePath);
     res.json({ path: '/assets/uploads/' + fileName });
   } catch (e) {
     try { fs.unlinkSync(filePath); } catch { /* yazılmamış */ }

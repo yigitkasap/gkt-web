@@ -233,7 +233,7 @@ function AdminLayout() {
             {/* Header */}
             <div className={`shrink-0 border-b border-slate-700/50 ${collapsed ? 'px-3 py-4' : 'px-4 py-4'}`}>
               <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3'}`}>
-                <img src="/assets/logo_gkt.png" alt="GKT" className="h-9 w-9 rounded-full object-cover shadow-lg shadow-red-600/20 shrink-0" />
+                <img src="/assets/logo/gkt-128.webp" alt="GKT" className="h-9 w-9 rounded-full object-cover shadow-lg shadow-red-600/20 shrink-0" />
                 {!collapsed && (
                   <div className="flex-1 min-w-0">
                     <div className="text-white font-bold text-xs leading-tight tracking-tight">Girişimcilik ve Kariyer Topluluğu</div>

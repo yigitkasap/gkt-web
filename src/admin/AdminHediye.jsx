@@ -524,7 +524,7 @@ function Presentation({ kura, status, count, drawCount, multi, aktif, oturumSayi
 
       <div className="relative flex items-center justify-between px-[3vw] pt-[2.5vh]">
         <div className="flex items-center gap-3">
-          <img src="/assets/logo_gkt.png" alt="" className="w-[3.2vw] min-w-10 h-auto" />
+          <img src="/assets/logo/gkt-128.webp" alt="" className="w-[3.2vw] min-w-10 h-auto" />
           <div className="leading-tight"><p className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-bold text-[1.4vw]">Akdeniz GKT</p><p className="text-white/60 text-[0.95vw]">Girişimcilik ve Kariyer Topluluğu</p></div>
         </div>
         <div className="flex items-center gap-2">

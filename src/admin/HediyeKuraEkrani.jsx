@@ -221,7 +221,7 @@ export default function DrawShow({ kura, results, pool, seconds = 4, startAtEnd 
       {/* üst bar */}
       <div className="relative flex items-center justify-between px-[3vw] pt-[2.5vh]">
         <div className="flex items-center gap-3 min-w-0">
-          <img src="/assets/logo_gkt.png" alt="" className="w-[3vw] min-w-10" />
+          <img src="/assets/logo/gkt-128.webp" alt="" className="w-[3vw] min-w-10" />
           <div className="min-w-0">
             <p className={`${DISPLAY} font-bold text-[1.3vw] truncate`}>{kura.title}</p>
             {kura.prize && <p className="text-white/60 text-[1vw] truncate">Hediye: {kura.prize}</p>}

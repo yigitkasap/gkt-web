@@ -26,7 +26,7 @@ function Shell({ children }) {
     <div className="min-h-[100dvh] bg-slate-50 flex flex-col" style={FONT_BODY}>
       <header className="bg-white border-b border-gray-100">
         <div className="max-w-md mx-auto px-5 h-16 flex items-center gap-3">
-          <img src="/assets/logo_gkt.png" alt="" width="40" height="40" className="w-10 h-10 object-contain" />
+          <img src="/assets/logo/gkt-128.webp" alt="" width="40" height="40" className="w-10 h-10 object-contain" />
           <div className="leading-tight">
             <p className={`${DISPLAY} font-bold text-slate-900 text-sm`}>Akdeniz GKT</p>
             <p className="text-xs text-slate-500">Girişimcilik ve Kariyer Topluluğu</p>

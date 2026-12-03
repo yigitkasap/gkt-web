@@ -84,6 +84,18 @@ Kalan: `sql.js` 1.17 denemesi (bellek düzeltmesiyle birlikte ölçülmeli), K4 
 
 Hedef: telefonda sayfa başı < 500 KB, LCP < 1,2 sn.
 
+### Faz 2 durumu (3 Aralık 2026, dal `faz2-performans`, `faz1-sertlestirme` üstüne)
+
+- **Görseller** (`scripts/gorsel-sikistir.mjs`, dosya adları aynı → veritabanındaki yollar geçerli): faaliyet 1000 px, etkinlik 1080 px, sponsor logoları 400 px (palet PNG), og 1200 px. Toplam 3,1 MB → 1,4 MB; sponsor logoları 100+ KB → 5–12 KB. `uploads/` ve `clubcard/` (resmi kart) dokunulmadı.
+- **Staj Programları**: 1 MB PNG fotoğraf → 89 KB `staj-programlari.jpg`; `db.js` göçü yalnızca eski hazır yolu çevirir, PNG sunucuda kalır.
+- **Logo**: `assets/logo/gkt-128.webp` (6 KB, menü/alt bilgi/panel), `gkt-512.webp` (31 KB, ana sayfa vitrini), `favicon.ico` + `favicon-32.png` + `apple-touch-icon.png`. `logo_gkt.png` og/schema için yerinde.
+- **Yükleme**: saydamlığı olmayan PNG artık JPEG'e çevrilir (PNG fotoğraflar 1 MB'ı aşıyordu); saydam görsel PNG kalır.
+- **Kod bölme**: `App.jsx` 1.888 → ~650 satır; Hakkımızda, Etkinlikler, Departmanlar, Blog, İletişim, Hediye ve yasal sayfalar `src/pages/` altında ayrı parça; ortak parçalar `src/ortak.jsx`. Menü bağlantısının üstüne gelince / mobil menü açılınca parça önceden iner. Ana JS 106 → 94 KB (gzip).
+- `localStorage` (çerez onayı) try/catch'li; hareket azaltma `anim-slide-up`'ı da kapsıyor.
+- Yerel ölçüm (iPhone, kısıtlı ağ, sıkıştırmasız yerel sunucu): ana sayfa görselleri 3,4 MB → 0,84 MB, LCP 1,18 sn.
+- Kalan: `illustrations.jsx` ana sayfada da kullanıldığı için ana pakette; AdminUGZ temizliği (K2); canlı ölçüm yayından sonra.
+- **Yayın notu**: değişen görseller statik kökte (`akdenizg/public`) servis edildiği için pakette `public/assets/{activities,events,sponsors,og,logo}` ve `public/favicon.ico` da olmalı (`uploads/` ASLA).
+
 ## Faz 3 — Teknik SEO (≈1–2 gün)
 
 - JS'siz botlar sayfanın başında "Bu siteyi görüntülemek için JavaScript gereklidir" görüyor → `<noscript>` metnini kaldır/kısalt.

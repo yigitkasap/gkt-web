@@ -398,6 +398,10 @@ for (const t of ['users', 'team_members', 'blog_posts']) {
   try { db.prepare(`UPDATE ${t} SET department = 'Etkinlik ve Org.' WHERE department = 'Etkinlik ve Organizasyon'`).run(); } catch {}
 }
 
+// Migration (Aralık 2026, Faz 2): Staj Programları fotoğrafı 1 MB'lık PNG'ydi → aynı görselin 90 KB'lık JPEG'i.
+// Yalnızca eski hazır yolu çevirir; panelden başka görsel seçildiyse dokunmaz. PNG dosyası sunucuda kalır.
+try { db.prepare(`UPDATE activities SET image_path = '/assets/activities/staj-programlari.jpg' WHERE image_path = '/assets/activities/staj-programlari.png'`).run(); } catch {}
+
 // Migration: add department column to users if not exists
 try { db.exec('ALTER TABLE users ADD COLUMN department TEXT'); } catch {}
 

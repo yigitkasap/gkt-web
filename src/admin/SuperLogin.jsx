@@ -37,7 +37,7 @@ export default function SuperLogin() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4" style={{ background: '#0A0A0A' }}>
       <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4">
-        <img src="/assets/logo_gkt.png" alt="GKT" className="w-2/5 mx-auto mb-4" />
+        <img src="/assets/logo/gkt-512.webp" alt="GKT" className="w-2/5 mx-auto mb-4" />
         <input
           type="password"
           value={secret}
