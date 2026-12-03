@@ -226,6 +226,8 @@ app.use((err, req, res, next) => {
 // (Frontend de aynı yönlendirmeyi yapıyor; bu, sunucu yeniden başlatılınca 301 olarak devreye girer.)
 // Yanlış yazımlar da /clubcard'a gider: club/clup/klub/klup/kulup/kulüp + card/kart/cart/kard,
 // arada tire/alt çizgi/boşluk, başta isteğe bağlı "gkt", büyük-küçük harf ve sondaki / fark etmez.
+// Eski arşiv adresleri (Aralık 2026'da 'çekiliş' yerine 'hediye kurası')
+app.get(['/cekilis', '/cekilis-sonuclari'], (req, res) => res.redirect(301, '/hediye-kurasi'));
 const CLUBCARD_ALIAS = /^\/(gkt[-_ ]?)?(club|clup|klub|klup|kulup|kulüp|kulub)[-_ ]?(card|kart|cart|kard)\/?$/i;
 app.get(/.*/, (req, res, next) => {
   let p; try { p = decodeURIComponent(req.path); } catch { return next(); }

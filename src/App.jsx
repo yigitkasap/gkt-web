@@ -127,7 +127,7 @@ function MainLayout() {
   // it is absent from the nav (and unreachable) when the toggle is 'false'.
   const rafflesActive = settings.raffles_page_active === 'true';
   const visibleNav = rafflesActive
-    ? [...NAV.slice(0, 5), { label: "Çekiliş", id: "cekilis", path: PATHS.cekilis }, ...NAV.slice(5)]
+    ? [...NAV.slice(0, 5), { label: "Hediye Kurası", id: "cekilis", path: PATHS.cekilis }, ...NAV.slice(5)]
     : NAV;
 
   useEffect(() => {
@@ -215,9 +215,10 @@ function MainLayout() {
           <Route path="/clubcard" element={<Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" /></div>}><ClubCardPage /></Suspense>} />
           {/* Basılı kartlardaki QR kod /clupkart adresine gidiyor — kaldırma. */}
           {CLUBCARD_ALIASES.map(p => <Route key={p} path={p} element={<Navigate to="/clubcard" replace />} />)}
-          <Route path="/cekilis" element={<CekilisPage active={rafflesActive} navigate={navigate} />} />
+          <Route path="/hediye-kurasi" element={<CekilisPage active={rafflesActive} navigate={navigate} />} />
+          <Route path="/cekilis" element={<Navigate to="/hediye-kurasi" replace />} />
           {/* Backwards-compat redirect from old URL */}
-          <Route path="/cekilis-sonuclari" element={<Navigate to="/cekilis" replace />} />
+          <Route path="/cekilis-sonuclari" element={<Navigate to="/hediye-kurasi" replace />} />
           <Route path="/gizlilik" element={<GizlilikPage navigate={navigate} />} />
           <Route path="/kullanim-sartlari" element={<KullanimSartlariPage navigate={navigate} />} />
           <Route path="/kvkk" element={<KVKKPage navigate={navigate} />} />
@@ -1506,11 +1507,11 @@ function CekilisPage({ active, navigate }) {
   return (
     <>
       <Helmet>
-        <title>Çekiliş | Akdeniz GKT</title>
-        <meta name="description" content="GKT çekilişleri: kazananlar, ödüller ve tarihler." />
+        <title>Hediye Kurası | Akdeniz GKT</title>
+        <meta name="description" content="Akdeniz GKT etkinliklerinde yapılan hediye kuralarının sonuçları." />
         <meta name="robots" content="noindex" />
       </Helmet>
-      <PageHeader icon={Gift} badge="Çekiliş" title="Çekiliş" desc="Düzenlediğimiz çekilişlerin kazananları ve ödülleri." />
+      <PageHeader icon={Gift} badge="Hediye Kurası" title="Hediye Kurası Sonuçları" desc="Etkinliklerimizde katılımcılar arasında yapılan hediye kuralarının sonuçları." />
 
       <section className="py-16 md:py-24 bg-slate-50">
         <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-16">
@@ -1519,23 +1520,23 @@ function CekilisPage({ active, navigate }) {
           ) : raffles.length === 0 ? (
             <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center max-w-2xl mx-auto">
               <Gift className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-              <h3 className="text-lg font-display font-bold text-slate-700 mb-1">Henüz çekiliş sonucu yok</h3>
-              <p className="text-sm text-slate-400">Yakında burada paylaşılacak.</p>
+              <h3 className="text-lg font-display font-bold text-slate-700 mb-1">Henüz sonuç yok</h3>
+              <p className="text-sm text-slate-500">Etkinliklerimizdeki hediye kurası sonuçları burada paylaşılır.</p>
             </div>
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {raffles.map((r, i) => (
                 <div key={r.id} className="bg-white rounded-2xl border border-gray-100 overflow-hidden hover:border-red-200 hover:shadow-xl hover:shadow-red-500/5 transition-all anim-fade flex flex-col" style={{ animationDelay: `${i * 80}ms` }}>
-                  <div className="aspect-[4/5] overflow-hidden bg-slate-50 relative">
+                  <div className={`${r.image_path ? "aspect-[4/5]" : "h-28"} overflow-hidden bg-slate-50 relative`}>
                     {r.image_path ? (
                       <img src={r.image_path} alt={r.name} loading="lazy" className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center">
-                        <Trophy className="w-20 h-20 text-white/80" />
+                        <Trophy className="w-10 h-10 text-white/80" aria-hidden="true" />
                       </div>
                     )}
                     {r.raffle_date && (
-                      <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 bg-white/90 backdrop-blur rounded-full text-[10px] text-slate-700 font-display font-bold shadow-sm">
+                      <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 bg-white/90 backdrop-blur rounded-full text-xs text-slate-700 font-display font-bold shadow-sm">
                         <CalendarDays className="w-3 h-3" /> {formatDate(r.raffle_date)}
                       </span>
                     )}
@@ -1544,7 +1545,7 @@ function CekilisPage({ active, navigate }) {
                     <h3 className="font-display font-bold text-slate-900 text-base leading-snug">{r.name}</h3>
                     {r.prize && (
                       <p className="text-sm text-slate-500 mt-2">
-                        <span className="font-semibold text-slate-700">Ödül:</span> {r.prize}
+                        <span className="font-semibold text-slate-700">Hediye:</span> {r.prize}
                       </p>
                     )}
                     {r.winner_name && (() => {
@@ -1556,7 +1557,7 @@ function CekilisPage({ active, navigate }) {
                             <Trophy className="w-4 h-4 text-red-500" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-[10px] text-slate-400 font-display font-semibold uppercase tracking-wider">
+                            <p className="text-xs text-slate-500 font-display font-semibold uppercase tracking-wider">
                               {winList.length > 1 ? `Kazananlar (${winList.length})` : 'Kazanan'}
                             </p>
                             {winList.length === 1 ? (
@@ -1565,7 +1566,7 @@ function CekilisPage({ active, navigate }) {
                               <ul className="mt-0.5 space-y-0.5">
                                 {winList.map((w, idx) => (
                                   <li key={idx} className="text-sm text-red-600 font-display font-bold truncate flex items-baseline gap-1.5">
-                                    <span className="text-[10px] text-red-400 tabular-nums shrink-0">{idx + 1}.</span>
+                                    <span className="text-xs text-slate-500 tabular-nums shrink-0">{idx + 1}.</span>
                                     <span className="truncate">{w}</span>
                                   </li>
                                 ))}

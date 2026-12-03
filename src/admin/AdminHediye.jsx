@@ -180,6 +180,10 @@ export function KuraDetail() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [show, setShow] = useState(null);   // { results, seconds, startAtEnd }
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveName, setSaveName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [archiveActive, setArchiveActive] = useState(null);
 
   const load = useCallback(() => api.getKura(id).then(setKura).catch(() => { toast('Kura bulunamadı', 'error'); navigate('/admin/hediye'); }), [id]);
   const loadRows = useCallback(() => api.getKuraKatilimcilar(id).then(setRows).catch(() => {}), [id]);
@@ -242,6 +246,19 @@ export function KuraDetail() {
     finally { setDrawing(false); }
   };
 
+  const openSave = () => {
+    setShow(null); setSaveName(kura.title); setSaveOpen(true);
+    api.getSettings().then(s => setArchiveActive(s.raffles_page_active === 'true')).catch(() => setArchiveActive(null));
+  };
+  const doSave = async () => {
+    if (saveName.trim().length < 2) return toast('Kayıt adı en az 2 karakter olmalı', 'error');
+    setSaving(true);
+    try { await api.saveKura(id, saveName.trim()); toast('Hediye arşivine kaydedildi'); setSaveOpen(false); load(); }
+    catch (err) { toast(err.message, 'error'); }
+    finally { setSaving(false); }
+  };
+  const publishCount = results.winners.filter(w => w.publish_ok).length;
+
   const filtered = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('tr');
     return q ? rows.filter(r => `${r.full_name} ${r.student_no} ${r.department}`.toLocaleLowerCase('tr').includes(q)) : rows;
@@ -279,6 +296,8 @@ export function KuraDetail() {
             <div className="flex flex-wrap gap-2">
               <button onClick={() => setShow({ results, seconds: 3, startAtEnd: true })} className="flex items-center gap-2 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold"><Maximize2 className="w-4 h-4" /> Sonuç ekranı</button>
               <button onClick={() => setShow({ results, seconds: 3, startAtEnd: false })} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-slate-700 hover:bg-gray-50"><RefreshCw className="w-4 h-4" /> Gösteriyi yeniden oynat</button>
+              {status === 'cekildi' && <button onClick={openSave} className="flex items-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold"><Archive className="w-4 h-4" /> Hediye arşivine kaydet</button>}
+              {status === 'kaydedildi' && <Link to="/admin/hediye?sekme=arsiv" className="flex items-center gap-2 px-3 py-2 border border-blue-200 bg-blue-50 text-blue-800 rounded-lg text-sm font-semibold no-underline"><Check className="w-4 h-4" /> Arşivde</Link>}
             </div>
           </div>
           <div className="mt-3 grid sm:grid-cols-2 gap-4">
@@ -380,7 +399,26 @@ export function KuraDetail() {
       </div>
 
       <DrawSetup open={setupOpen} onClose={() => setSetupOpen(false)} participantCount={count} busy={drawing} onStart={startDraw} />
-      {show && <DrawShow kura={kura} results={show.results} pool={pool} seconds={show.seconds} startAtEnd={show.startAtEnd} onClose={() => setShow(null)} />}
+      {show && <DrawShow kura={kura} results={show.results} pool={pool} seconds={show.seconds} startAtEnd={show.startAtEnd} onClose={() => setShow(null)} onSave={status === 'cekildi' ? openSave : undefined} />}
+
+      <Modal open={saveOpen} onClose={() => setSaveOpen(false)} title="Hediye arşivine kaydet">
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="hk-save" className="block text-sm font-medium text-slate-700 mb-1">Kayıt adı</label>
+            <input id="hk-save" value={saveName} onChange={e => setSaveName(e.target.value)} maxLength={200} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+            <p className="text-xs text-slate-500 mt-1">Sitedeki hediye kurası sayfasında bu adla görünür.</p>
+          </div>
+          <div className="text-sm text-slate-700 bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-1">
+            <p><strong>{results.winners.length}</strong> kazanan sitede listelenir: <strong>{publishCount}</strong> kişi tam adıyla, <strong>{results.winners.length - publishCount}</strong> kişi ad yayın onayı vermediği için kısaltılmış adla (örn. "Ayşe K.").</p>
+            <p className="text-slate-500">Yedekler sitede gösterilmez, yalnızca panelde kalır. Katılımcı kayıtları 30 gün sonra silinir.</p>
+          </div>
+          {archiveActive === false && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Hediye kurası sayfası sitede şu an kapalı. Kayıt yine arşive eklenir; sayfayı Arşiv sekmesinden açabilirsiniz.</p>}
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setSaveOpen(false)} className="px-4 py-2 text-sm text-slate-600 hover:bg-gray-100 rounded-lg">Vazgeç</button>
+            <button onClick={doSave} disabled={saving} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:bg-red-400 rounded-lg">{saving && <Loader2 className="w-4 h-4 animate-spin" />} Kaydet</button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Kurayı düzenle">
         <div className="space-y-4">

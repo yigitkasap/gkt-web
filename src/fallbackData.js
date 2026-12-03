@@ -21,7 +21,7 @@ export const NAV = [
 export const PATHS = {
   home: "/", hakkimizda: "/hakkimizda", etkinlikler: "/etkinlikler",
   departmanlar: "/departmanlar", blog: "/blog", iletisim: "/iletisim",
-  cekilis: "/cekilis", clubcard: "/clubcard", gizlilik: "/gizlilik",
+  cekilis: "/hediye-kurasi", clubcard: "/clubcard", gizlilik: "/gizlilik",
   "kullanim-sartlari": "/kullanim-sartlari", kvkk: "/kvkk", cerez: "/cerez",
 };
 
