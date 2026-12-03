@@ -49,8 +49,8 @@ app.use(helmet({
       // Satır içi script yok (Vite tek modül dosyası üretir); 'unsafe-inline' XSS korumasını zayıflattığı için kaldırıldı.
       // JSON-LD (<script type="application/ld+json">) çalıştırılabilir script sayılmaz, etkilenmez.
       scriptSrc: ["'self'"],
-      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      fontSrc: ["'self'"],   // yazı tipleri kendi sunucumuzdan (K5)
       imgSrc: ["'self'", "data:", "https:"],
       connectSrc: ["'self'"],
       // Google Maps embeds hit maps.google.com and get redirected to www.google.com/maps/embed.
@@ -263,7 +263,7 @@ if (isProd) {
     setHeaders: (res, filePath) => {
       // Yalnızca adı hash'li derleme dosyaları kalıcı önbelleğe alınır; aynı adla değişebilen
       // görseller (logo, etkinlik görselleri vb.) 1 gün sonra yenilenir.
-      if (/-[A-Za-z0-9_-]{8}\.(js|css)$/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      if (/-[A-Za-z0-9_-]{8}\.(js|css|woff2)$/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
     }
   }));
