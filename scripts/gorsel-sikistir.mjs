@@ -25,7 +25,8 @@ let once = 0, sonra = 0;
 const kb = (n) => (n / 1024).toFixed(0) + ' KB';
 
 async function yaz(hedef, buf, eskiBoy, etiket) {
-  if (eskiBoy != null && buf.length >= eskiBoy * 0.9) {   // %10'dan az kazanç: tekrar tekrar kayıplı sıkıştırma yapma console.log(`  = ${etiket} (zaten küçük, ${kb(eskiBoy)})`); sonra += eskiBoy; return; }
+  // %10'dan az kazanç varsa yazma: aynı dosyayı tekrar tekrar kayıplı sıkıştırmayalım
+  if (eskiBoy != null && buf.length >= eskiBoy * 0.9) { console.log(`  = ${etiket} (zaten küçük, ${kb(eskiBoy)})`); sonra += eskiBoy; return; }
   console.log(`  ✓ ${etiket}: ${eskiBoy != null ? kb(eskiBoy) + ' → ' : ''}${kb(buf.length)}`);
   if (eskiBoy != null) sonra += buf.length;
   if (!DENE) fs.writeFileSync(hedef, buf);

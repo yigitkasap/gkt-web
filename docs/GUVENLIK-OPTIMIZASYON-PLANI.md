@@ -87,7 +87,7 @@ Hedef: telefonda sayfa başı < 500 KB, LCP < 1,2 sn.
 ### Faz 2 durumu (3 Aralık 2026, dal `faz2-performans`, `faz1-sertlestirme` üstüne)
 
 - **Görseller** (`scripts/gorsel-sikistir.mjs`, dosya adları aynı → veritabanındaki yollar geçerli): faaliyet 1000 px, etkinlik 1080 px, sponsor logoları 400 px (palet PNG), og 1200 px. Toplam 3,1 MB → 1,4 MB; sponsor logoları 100+ KB → 5–12 KB. `uploads/` ve `clubcard/` (resmi kart) dokunulmadı.
-- **Staj Programları**: 1 MB PNG fotoğraf → 89 KB `staj-programlari.jpg`; `db.js` göçü yalnızca eski hazır yolu çevirir, PNG sunucuda kalır.
+- **Staj Programları**: 1 MB PNG fotoğraf → 64 KB `staj-programlari.jpg`; `db.js` göçü yalnızca eski hazır yolu çevirir, PNG sunucuda kalır.
 - **Logo**: `assets/logo/gkt-128.webp` (6 KB, menü/alt bilgi/panel), `gkt-512.webp` (31 KB, ana sayfa vitrini), `favicon.ico` + `favicon-32.png` + `apple-touch-icon.png`. `logo_gkt.png` og/schema için yerinde.
 - **Yükleme**: saydamlığı olmayan PNG artık JPEG'e çevrilir (PNG fotoğraflar 1 MB'ı aşıyordu); saydam görsel PNG kalır.
 - **Kod bölme**: `App.jsx` 1.888 → ~650 satır; Hakkımızda, Etkinlikler, Departmanlar, Blog, İletişim, Hediye ve yasal sayfalar `src/pages/` altında ayrı parça; ortak parçalar `src/ortak.jsx`. Menü bağlantısının üstüne gelince / mobil menü açılınca parça önceden iner. Ana JS 106 → 94 KB (gzip).
