@@ -6,7 +6,7 @@ import { useAuth, useToast, Modal, ConfirmDialog } from './AdminApp';
 import MediaPicker from './MediaPicker';
 
 const CATEGORIES = ['Duyuru', 'Haber', 'Etkinlik', 'Röportaj'];
-const EMPTY = { title: '', date: '', category: '', excerpt: '', content: '', is_featured: 0, cover_image: '' };
+const EMPTY = { title: '', date: '', category: '', excerpt: '', content: '', is_featured: 0, cover_image: '', is_published: 1 };
 const MAX_FEATURED = 3;
 
 function RichEditor({ value, onChange }) {
@@ -96,6 +96,9 @@ function RichEditor({ value, onChange }) {
 
 export default function AdminBlog() {
   const user = useAuth();
+  // K1: koordinatör/admin yayınlar; direktör yalnızca kendi departmanının taslaklarını yazar/düzenler
+  const isManager = ['admin', 'koordinator'].includes(user.role);
+  const canEditPost = (p) => isManager || (p.is_published === 0 && !!user.department && p.department === user.department);
   const toast = useToast();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -128,7 +131,7 @@ export default function AdminBlog() {
     return featuredCount < MAX_FEATURED;
   };
 
-  const openNew = () => { const f = { ...EMPTY, date: new Date().toISOString().split('T')[0] }; setEditing(null); setForm(f); setInitialForm(f); setModalOpen(true); };
+  const openNew = () => { const f = { ...EMPTY, is_published: isManager ? 1 : 0, date: new Date().toISOString().split('T')[0] }; setEditing(null); setForm(f); setInitialForm(f); setModalOpen(true); };
   const openEdit = (p) => { const f = { ...p }; setEditing(p.id); setForm(f); setInitialForm(f); setModalOpen(true); };
 
   const handleSave = async () => {
@@ -175,7 +178,7 @@ export default function AdminBlog() {
               {posts.map((p, i) => (
                 <tr key={p.id} className={`${i % 2 === 0 ? '' : 'bg-gray-50/50'} hover:bg-gray-100/50 transition`}>
                   <td className="px-4 py-3 min-w-0">
-                    <div className="font-medium text-slate-800 line-clamp-2 break-words">{p.title}</div>
+                    <div className="font-medium text-slate-800 line-clamp-2 break-words">{p.is_published === 0 && <span className="mr-1.5 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-semibold align-middle">Taslak</span>}{p.title}</div>
                     <div className="text-xs text-slate-400 line-clamp-2 break-words">{p.excerpt}</div>
                   </td>
                   <td className="px-4 py-3 hidden sm:table-cell"><span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full text-xs whitespace-nowrap">{p.category}</span></td>
@@ -183,7 +186,7 @@ export default function AdminBlog() {
                   <td className="px-4 py-3 hidden md:table-cell">{p.is_featured ? <Star className="w-4 h-4 text-amber-500 fill-amber-500" /> : <Star className="w-4 h-4 text-gray-300" />}</td>
                   <td className="px-4 py-3 text-right w-20">
                     <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => openEdit(p)} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-500 transition"><Pencil className="w-4 h-4" /></button>
+                      {canEditPost(p) && <button onClick={() => openEdit(p)} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-500 transition"><Pencil className="w-4 h-4" /></button>}
                       {user.role === 'admin' && <button onClick={() => setConfirm({ open: true, id: p.id })} className="p-1.5 hover:bg-red-50 rounded-lg text-red-500 transition"><Trash2 className="w-4 h-4" /></button>}
                     </div>
                   </td>
@@ -240,7 +243,18 @@ export default function AdminBlog() {
             <RichEditor value={form.content} onChange={content => setForm(f => ({ ...f, content }))} />
             <p className="text-[10px] text-slate-400 mt-1">HTML editör: Metni seçip araç çubuğundan biçimlendirin. H2 ana başlık, H3 alt başlık için kullanılır.</p>
           </div>
-          <div>
+          {isManager ? (
+            <div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={form.is_published !== 0} onChange={e => setForm(f => ({ ...f, is_published: e.target.checked ? 1 : 0 }))} className="w-4 h-4 text-red-600 rounded" />
+                <span className="text-sm text-slate-700">Sitede yayında</span>
+              </label>
+              <p className="text-xs text-slate-500 mt-1">İşaretsizse taslak kalır: sitede, sitemap'te ve arama motorlarında görünmez.</p>
+            </div>
+          ) : (
+            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Yazı <strong>taslak</strong> olarak kaydedilir. Yayına almak için koordinatörünüze haber verin.</p>
+          )}
+          {isManager && <div>
             <label className={`flex items-center gap-2 ${!canFeature(editing) && !form.is_featured ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
               <input type="checkbox" checked={!!form.is_featured} onChange={e => setForm(f => ({ ...f, is_featured: e.target.checked ? 1 : 0 }))} disabled={!canFeature(editing) && !form.is_featured} className="w-4 h-4 text-red-600 rounded disabled:opacity-50" />
               <span className="text-sm text-slate-700">Öne Çıkan Yazı</span>
@@ -252,7 +266,7 @@ export default function AdminBlog() {
                 En fazla {MAX_FEATURED} yazı öne çıkarılabilir. Yeni bir yazıyı öne çıkarmak için mevcut öne çıkan yazılardan birini kaldırın.
               </p>
             )}
-          </div>
+          </div>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-gray-100 rounded-lg transition">İptal</button>
             <button onClick={handleSave} disabled={saving} className="px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:bg-red-400 rounded-lg transition">{saving ? 'Kaydediliyor...' : (editing ? 'Güncelle' : 'Ekle')}</button>

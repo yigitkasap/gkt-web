@@ -10,6 +10,7 @@ const EMPTY = { title: '', description: '', image_path: '', icon_name: '', sort_
 
 export default function AdminActivities() {
   const user = useAuth();
+  const canEdit = ['admin', 'koordinator'].includes(user.role); // direktör görüntüler (K1)
   const toast = useToast();
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -60,13 +61,13 @@ export default function AdminActivities() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-slate-800">Aktiviteler</h1>
-        <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition"><Plus className="w-4 h-4" /> Yeni Aktivite</button>
+        {canEdit && <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition"><Plus className="w-4 h-4" /> Yeni Aktivite</button>}
       </div>
 
       {activities.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
           <p className="text-slate-400">Henüz kayıt yok</p>
-          <button onClick={openNew} className="mt-3 text-sm text-red-500 hover:text-red-600 font-medium">+ Yeni ekle</button>
+          {canEdit && <button onClick={openNew} className="mt-3 text-sm text-red-500 hover:text-red-600 font-medium">+ Yeni ekle</button>}
         </div>
       ) : (
         <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
@@ -81,13 +82,13 @@ export default function AdminActivities() {
             <tbody className="divide-y divide-gray-100">
               {activities.map((a, i) => (
                 <tr key={a.id} className={`${i % 2 === 0 ? '' : 'bg-gray-50/50'} hover:bg-gray-100/50 transition`}>
-                  <td className="px-4 py-3"><ReorderControls idx={i} total={activities.length} onMove={move} /></td>
+                  <td className="px-4 py-3"><ReorderControls hidden={!canEdit} idx={i} total={activities.length} onMove={move} /></td>
                   <td className="px-4 py-3 font-medium text-slate-800">{a.title}</td>
                   <td className="px-4 py-3 text-slate-500 hidden md:table-cell">{a.icon_name || '-'}</td>
                   <td className="px-4 py-3 hidden md:table-cell">{a.image_path ? <img src={a.image_path} alt="" className="h-8 rounded" /> : '-'}</td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => openEdit(a)} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-500 transition"><Pencil className="w-4 h-4" /></button>
+                      {canEdit && <button onClick={() => openEdit(a)} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-500 transition"><Pencil className="w-4 h-4" /></button>}
                       {user.role === 'admin' && <button onClick={() => setConfirm({ open: true, id: a.id })} className="p-1.5 hover:bg-red-50 rounded-lg text-red-500 transition"><Trash2 className="w-4 h-4" /></button>}
                     </div>
                   </td>

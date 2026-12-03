@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import db from '../db.js';
-import { requireAuth, requireAdmin, requireDirektor } from '../auth.js';
+import { requireAuth, requireAdmin, requireDirektor, requireKoordinator } from '../auth.js';
 import { validateAssetPath } from '../validate.js';
 import { UPCOMING_WHERE, PAST_WHERE } from '../lib/eventFilters.js';
 
@@ -31,7 +31,7 @@ router.get('/:id', (req, res) => {
 });
 
 // POST /api/events — editor+
-router.post('/', requireAuth, (req, res) => {
+router.post('/', requireKoordinator, (req, res) => {
   const { title, date, location, category, description, color, is_upcoming, sort_order, image_path } = req.body;
   if (!title) return res.status(400).json({ error: 'Başlık gerekli' });
   if (image_path && !validateAssetPath(image_path)) return res.status(400).json({ error: 'Geçersiz görsel yolu' });
@@ -45,7 +45,7 @@ router.post('/', requireAuth, (req, res) => {
 });
 
 // PUT /api/events/:id — editor+
-router.put('/:id', requireAuth, (req, res) => {
+router.put('/:id', requireKoordinator, (req, res) => {
   const existing = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Etkinlik bulunamadı' });
 
@@ -65,7 +65,7 @@ router.put('/:id', requireAuth, (req, res) => {
 });
 
 // DELETE /api/events/:id — direktor+
-router.delete('/:id', requireDirektor, (req, res) => {
+router.delete('/:id', requireKoordinator, (req, res) => {
   const result = db.prepare('DELETE FROM events WHERE id = ?').run(req.params.id);
   if (result.changes === 0) return res.status(404).json({ error: 'Etkinlik bulunamadı' });
   res.json({ success: true });

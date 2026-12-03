@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import db from '../db.js';
-import { requireAuth, requireAdmin } from '../auth.js';
+import { requireAuth, requireAdmin, requireKoordinator } from '../auth.js';
 import { sanitize, validateEmail, validatePhone } from '../validate.js';
 
 const router = Router();
@@ -25,14 +25,14 @@ router.post('/', (req, res) => {
   } catch { res.status(500).json({ error: 'Sunucu hatası' }); }
 });
 
-router.get('/', requireAuth, (req, res) => {
+router.get('/', requireKoordinator, (req, res) => {
   try {
     const messages = db.prepare('SELECT * FROM messages ORDER BY created_at DESC').all();
     res.json(messages);
   } catch { res.status(500).json({ error: 'Sunucu hatası' }); }
 });
 
-router.put('/:id/read', requireAuth, (req, res) => {
+router.put('/:id/read', requireKoordinator, (req, res) => {
   try {
     const result = db.prepare('UPDATE messages SET is_read = 1 WHERE id = ?').run(req.params.id);
     if (result.changes === 0) return res.status(404).json({ error: 'Mesaj bulunamadı' });

@@ -16,6 +16,7 @@ const SPONSOR_CATEGORIES = [
 
 export default function AdminSponsors() {
   const user = useAuth();
+  const canEdit = ['admin', 'koordinator'].includes(user.role); // direktör görüntüler (K1)
   const toast = useToast();
   const [sponsors, setSponsors] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -66,23 +67,23 @@ export default function AdminSponsors() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-slate-800">Sponsorlar</h1>
-        <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition"><Plus className="w-4 h-4" /> Yeni Sponsor</button>
+        {canEdit && <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition"><Plus className="w-4 h-4" /> Yeni Sponsor</button>}
       </div>
 
       {sponsors.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
           <p className="text-slate-400">Henüz sponsor yok</p>
-          <button onClick={openNew} className="mt-3 text-sm text-red-500 hover:text-red-600 font-medium">+ Yeni sponsor ekle</button>
+          {canEdit && <button onClick={openNew} className="mt-3 text-sm text-red-500 hover:text-red-600 font-medium">+ Yeni sponsor ekle</button>}
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
           {sponsors.map((s, i) => (
             <div key={s.id} className="relative bg-white rounded-xl border border-gray-200 p-3 flex flex-col items-center gap-2 hover:shadow-md transition">
               <div className="absolute top-1.5 left-1.5">
-                <ReorderControls idx={i} total={sponsors.length} onMove={move} />
+                <ReorderControls hidden={!canEdit} idx={i} total={sponsors.length} onMove={move} />
               </div>
               <div className="absolute top-1.5 right-1.5 flex gap-0.5">
-                <button onClick={() => openEdit(s)} className="p-1 hover:bg-blue-50 rounded-md text-blue-500" title="Düzenle"><Pencil className="w-3.5 h-3.5" /></button>
+                {canEdit && <button onClick={() => openEdit(s)} className="p-1 hover:bg-blue-50 rounded-md text-blue-500" title="Düzenle"><Pencil className="w-3.5 h-3.5" /></button>}
                 {user.role === 'admin' && <button onClick={() => setConfirm({ open: true, id: s.id })} className="p-1 hover:bg-red-50 rounded-md text-red-500" title="Sil"><Trash2 className="w-3.5 h-3.5" /></button>}
               </div>
               <div className="h-14 flex items-center justify-center mt-5">

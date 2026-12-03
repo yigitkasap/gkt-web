@@ -239,7 +239,7 @@ app.get('/ugz', (req, res) => res.redirect(301, '/'));
 
 // ═══════ SITEMAP ═══════
 app.get('/sitemap.xml', (req, res) => {
-  const posts = db.prepare("SELECT slug, updated_at FROM blog_posts WHERE slug IS NOT NULL AND slug != ''").all();
+  const posts = db.prepare("SELECT slug, updated_at FROM blog_posts WHERE slug IS NOT NULL AND slug != '' AND COALESCE(is_published, 1) = 1").all();
   const baseUrl = 'https://akdenizgkt.com';
   const staticPages = [
     { loc: '/', cf: 'weekly', p: '1.0' }, { loc: '/hakkimizda', cf: 'monthly', p: '0.8' },

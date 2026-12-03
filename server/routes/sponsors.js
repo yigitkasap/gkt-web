@@ -16,7 +16,7 @@ router.get('/', (req, res) => {
 });
 
 // POST /api/sponsors — editor+
-router.post('/', requireAuth, (req, res) => {
+router.post('/', requireKoordinator, (req, res) => {
   const { name, logo_path, category, sort_order } = req.body;
   if (!name) return res.status(400).json({ error: 'İsim gerekli' });
   if (logo_path && !validateAssetPath(logo_path)) return res.status(400).json({ error: 'Geçersiz logo yolu' });
@@ -29,7 +29,7 @@ router.post('/', requireAuth, (req, res) => {
 });
 
 // PUT /api/sponsors/:id — editor+
-router.put('/:id', requireAuth, (req, res) => {
+router.put('/:id', requireKoordinator, (req, res) => {
   const existing = db.prepare('SELECT * FROM sponsors WHERE id = ?').get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Sponsor bulunamadı' });
 

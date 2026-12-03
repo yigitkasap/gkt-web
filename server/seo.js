@@ -92,7 +92,7 @@ const navHtml = () => `<nav aria-label="Site"><ul>${[['/', 'Anasayfa'], ['/hakki
 const eventsHtml = (title, rows) => rows.length ? section(title, list(rows.map(e => `<li><h3>${esc(e.title)}</h3><p>${esc([trDate(e.date), e.location].filter(Boolean).join(' · '))}</p>${e.description ? `<p>${esc(clip(e.description, 400))}</p>` : ''}</li>`))) : '';
 const activities = () => { const r = q('SELECT title, description FROM activities ORDER BY sort_order ASC, id ASC'); return r.length ? r : ACTIVITIES.map(a => ({ title: a.title, description: a.desc })); };
 const activitiesHtml = () => section('Faaliyetlerimiz', list(activities().map(a => `<li><h3>${esc(a.title)}</h3><p>${esc(a.description)}</p></li>`)));
-const blogPosts = (limit) => q(`SELECT title, slug, date, excerpt, category, cover_image FROM blog_posts WHERE slug IS NOT NULL AND slug != '' ORDER BY is_featured DESC, date DESC, id DESC${limit ? ' LIMIT ' + Number(limit) : ''}`);
+const blogPosts = (limit) => q(`SELECT title, slug, date, excerpt, category, cover_image FROM blog_posts WHERE slug IS NOT NULL AND slug != '' AND COALESCE(is_published, 1) = 1 ORDER BY is_featured DESC, date DESC, id DESC${limit ? ' LIMIT ' + Number(limit) : ''}`);
 const blogListHtml = (rows) => rows.length ? list(rows.map(p => `<li><h3><a href="/blog/${esc(p.slug)}">${esc(p.title)}</a></h3><p>${esc([trDate(p.date), p.category].filter(Boolean).join(' · '))}</p><p>${esc(clip(p.excerpt, 300))}</p></li>`)) : '<p>Henüz yazı yok.</p>';
 
 // ─────────────────────────────────────────────── sayfa tanımları
@@ -148,7 +148,7 @@ function pageFor(pathname) {
   }
   const slug = p.match(/^\/blog\/([a-z0-9-]{1,200})$/i)?.[1];
   if (slug) {
-    const post = q('SELECT * FROM blog_posts WHERE slug = ?', slug)[0];
+    const post = q('SELECT * FROM blog_posts WHERE slug = ? AND COALESCE(is_published, 1) = 1', slug)[0];
     if (!post) return null;
     const text = stripHtml(post.content);
     const img = post.cover_image ? abs(post.cover_image) : DEFAULT_IMAGE;

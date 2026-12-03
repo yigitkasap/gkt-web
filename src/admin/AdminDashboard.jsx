@@ -19,7 +19,7 @@ export default function AdminDashboard() {
       api.getTeam().catch(() => []),
       api.getEvents().catch(() => []),
       api.getBlog().catch(() => []),
-      api.getMessages().catch(() => []),
+      (['admin', 'koordinator'].includes(user?.role) ? api.getMessages() : Promise.resolve([])).catch(() => []),
     ]).then(([team, events, blog, msgs]) => {
       setStats({ team: team.length, events: events.length, blog: blog.length, unread: msgs.filter(m => !m.is_read).length });
       setMessages(msgs.slice(0, 5));

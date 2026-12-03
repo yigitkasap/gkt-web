@@ -156,7 +156,7 @@ const MENU = [
   { path: '/admin/blog', label: 'Blog & Duyurular', icon: FileText, group: 'content' },
   { path: '/admin/sponsors', label: 'Sponsorlar', icon: Handshake, group: 'content' },
   { path: '/admin/clubcard', label: 'Club Card', icon: CreditCard, group: 'content' },
-  { path: '/admin/messages', label: 'Mesajlar', icon: Mail, badge: true, group: 'content' },
+  { path: '/admin/messages', label: 'Mesajlar', icon: Mail, badge: true, managerOnly: true, group: 'content' },
   { divider: true, group: 'other-start' },
   { path: '/admin/milestones', label: 'Tarihçe', icon: Clock, group: 'other' },
   { path: '/admin/activities', label: 'Aktiviteler', icon: Target, group: 'other' },
@@ -206,7 +206,7 @@ function AdminLayout() {
 
   useEffect(() => {
     if (!user) return;
-    api.getMessages().then(msgs => setUnreadCount(msgs.filter(m => !m.is_read).length)).catch(() => {});
+    if (['admin', 'koordinator'].includes(user.role)) api.getMessages().then(msgs => setUnreadCount(msgs.filter(m => !m.is_read).length)).catch(() => {});
   }, [user]);
 
   const logout = () => {
@@ -254,6 +254,7 @@ function AdminLayout() {
             <nav className="flex-1 min-h-0 py-3 px-2 overflow-y-auto space-y-0.5">
               {MENU.map((item, i) => {
                 if (item.adminOnly && user.role !== 'admin') return null;
+                if (item.managerOnly && !['admin', 'koordinator'].includes(user.role)) return null;
                 if (item.divider) return <div key={i} className="my-2 mx-2 border-t border-slate-700/30" />;
                 return (
                   <NavLink
@@ -365,7 +366,7 @@ function AdminLayout() {
                 <Route path="blog" element={<AdminBlog />} />
                 <Route path="sponsors" element={<AdminSponsors />} />
                 <Route path="clubcard" element={<AdminClubcard />} />
-                <Route path="messages" element={<AdminMessages />} />
+                {["admin", "koordinator"].includes(user.role) && <Route path="messages" element={<AdminMessages />} />}
                 <Route path="milestones" element={<AdminMilestones />} />
                 <Route path="activities" element={<AdminActivities />} />
                 <Route path="hediye" element={<AdminHediye />} />

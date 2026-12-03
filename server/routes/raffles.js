@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import db from '../db.js';
-import { requireAuth, requireAdmin } from '../auth.js';
+import { requireAuth, requireAdmin, requireKoordinator } from '../auth.js';
 import { validateAssetPath } from '../validate.js';
 
 const router = Router();
@@ -24,7 +24,7 @@ router.get('/all', requireAuth, (req, res) => {
   } catch { res.status(500).json({ error: 'Sunucu hatası' }); }
 });
 
-router.post('/', requireAuth, (req, res) => {
+router.post('/', requireKoordinator, (req, res) => {
   try {
     const { name, prize, winner_name, backup_names, raffle_date, image_path, sort_order, is_visible } = req.body;
     const n = (name || '').trim();
@@ -41,7 +41,7 @@ router.post('/', requireAuth, (req, res) => {
   } catch { res.status(500).json({ error: 'Sunucu hatası' }); }
 });
 
-router.put('/:id', requireAuth, (req, res) => {
+router.put('/:id', requireKoordinator, (req, res) => {
   try {
     const existing = db.prepare('SELECT * FROM raffles WHERE id = ?').get(req.params.id);
     if (!existing) return res.status(404).json({ error: 'Çekiliş bulunamadı' });

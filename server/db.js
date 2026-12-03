@@ -411,6 +411,11 @@ try { db.exec("ALTER TABLE blog_posts ADD COLUMN slug TEXT"); } catch {}
 // Migration: add cover_image column to blog_posts
 try { db.exec("ALTER TABLE blog_posts ADD COLUMN cover_image TEXT"); } catch {}
 
+// Migration: blog taslakları (Aralık 2026). Mevcut yazılar yayında kalır (DEFAULT 1).
+try { db.exec("ALTER TABLE blog_posts ADD COLUMN is_published INTEGER DEFAULT 1"); } catch {}
+try { db.exec("ALTER TABLE blog_posts ADD COLUMN department TEXT"); } catch {}
+try { db.exec("ALTER TABLE blog_posts ADD COLUMN created_by INTEGER"); } catch {}
+
 // Generate slugs for existing posts that don't have one
 const slugify = (text) => text.toLowerCase().replace(/ş/g,'s').replace(/ç/g,'c').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ö/g,'o').replace(/ı/g,'i').replace(/İ/g,'i').replace(/[^a-z0-9\s-]/g,'').replace(/\s+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
 const postsWithoutSlug = db.prepare("SELECT id, title FROM blog_posts WHERE slug IS NULL OR slug = ''").all();

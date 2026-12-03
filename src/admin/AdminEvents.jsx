@@ -17,6 +17,7 @@ const EMPTY = { title: '', date: '', location: '', category: '', description: ''
 
 export default function AdminEvents() {
   const user = useAuth();
+  const canEdit = ['admin', 'koordinator'].includes(user.role); // direktör görüntüler (K1)
   const toast = useToast();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -69,7 +70,7 @@ export default function AdminEvents() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-slate-800">Etkinlikler</h1>
-        <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition"><Plus className="w-4 h-4" /> Yeni Etkinlik</button>
+        {canEdit && <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition"><Plus className="w-4 h-4" /> Yeni Etkinlik</button>}
       </div>
 
       {/* Tabs */}
@@ -81,7 +82,7 @@ export default function AdminEvents() {
       {filtered.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
           <p className="text-slate-400">Henüz etkinlik yok</p>
-          <button onClick={openNew} className="mt-3 text-sm text-red-500 hover:text-red-600 font-medium">+ Yeni etkinlik ekle</button>
+          {canEdit && <button onClick={openNew} className="mt-3 text-sm text-red-500 hover:text-red-600 font-medium">+ Yeni etkinlik ekle</button>}
         </div>
       ) : (
         <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
@@ -97,15 +98,15 @@ export default function AdminEvents() {
             <tbody className="divide-y divide-gray-100">
               {filtered.map((ev, i) => (
                 <tr key={ev.id} className={`${i % 2 === 0 ? '' : 'bg-gray-50/50'} hover:bg-gray-100/50 transition`}>
-                  <td className="px-4 py-3"><ReorderControls idx={i} total={filtered.length} onMove={move} /></td>
+                  <td className="px-4 py-3"><ReorderControls hidden={!canEdit} idx={i} total={filtered.length} onMove={move} /></td>
                   <td className="px-4 py-3 font-medium text-slate-800">{ev.title}</td>
                   <td className="px-4 py-3 text-slate-500 hidden sm:table-cell">{ev.date}</td>
                   <td className="px-4 py-3 text-slate-500 hidden md:table-cell">{ev.location}</td>
                   <td className="px-4 py-3 hidden md:table-cell"><span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full text-xs">{ev.category}</span></td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => openEdit(ev)} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-500 transition"><Pencil className="w-4 h-4" /></button>
-                      {true && <button onClick={() => setConfirm({ open: true, id: ev.id })} className="p-1.5 hover:bg-red-50 rounded-lg text-red-500 transition"><Trash2 className="w-4 h-4" /></button>}
+                      {canEdit && <button onClick={() => openEdit(ev)} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-500 transition"><Pencil className="w-4 h-4" /></button>}
+                      {canEdit && <button onClick={() => setConfirm({ open: true, id: ev.id })} className="p-1.5 hover:bg-red-50 rounded-lg text-red-500 transition"><Trash2 className="w-4 h-4" /></button>}
                     </div>
                   </td>
                 </tr>

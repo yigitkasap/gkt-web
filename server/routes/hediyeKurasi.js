@@ -116,7 +116,7 @@ router.get('/', requireAuth, (req, res) => {
 });
 
 // POST /api/hediye-kurasi — yeni kura (taslak); link anahtarı ve salon kodu üretilir
-router.post('/', requireAuth, (req, res) => {
+router.post('/', requireKoordinator, (req, res) => {
   const title = clean(req.body?.title, 120);
   const prize = clean(req.body?.prize, 200);
   if (title.length < 2) return res.status(400).json({ error: 'Kura adı en az 2 karakter olmalı' });
@@ -136,7 +136,7 @@ router.get('/:id', requireAuth, (req, res) => {
 });
 
 // PUT /api/hediye-kurasi/:id — ad/ödül düzenleme (kura çekilmeden önce)
-router.put('/:id', requireAuth, (req, res) => {
+router.put('/:id', requireKoordinator, (req, res) => {
   const k = getKura(req.params.id);
   if (!k) return res.status(404).json({ error: 'Kura bulunamadı' });
   if (['cekildi', 'kaydedildi'].includes(k.status)) return res.status(409).json({ error: 'Çekilmiş kura düzenlenemez' });
@@ -157,14 +157,14 @@ router.get('/:id/canli', requireAuth, (req, res) => {
 });
 
 // GET /api/hediye-kurasi/:id/katilimcilar — tam liste (yalnızca panel)
-router.get('/:id/katilimcilar', requireAuth, (req, res) => {
+router.get('/:id/katilimcilar', requireKoordinator, (req, res) => {
   const k = getKura(req.params.id);
   if (!k) return res.status(404).json({ error: 'Kura bulunamadı' });
   res.json(db.prepare('SELECT id, full_name, student_no, department, publish_ok, created_at FROM hediye_katilimcilar WHERE kura_id = ? ORDER BY id ASC').all(k.id));
 });
 
 // DELETE /api/hediye-kurasi/:id/katilimcilar/:eid — şüpheli/hatalı kaydı sil
-router.delete('/:id/katilimcilar/:eid', requireAuth, (req, res) => {
+router.delete('/:id/katilimcilar/:eid', requireKoordinator, (req, res) => {
   const k = getKura(req.params.id);
   if (!k) return res.status(404).json({ error: 'Kura bulunamadı' });
   if (['cekildi', 'kaydedildi'].includes(k.status)) return res.status(409).json({ error: 'Kura çekildikten sonra katılımcı silinemez' });
@@ -174,7 +174,7 @@ router.delete('/:id/katilimcilar/:eid', requireAuth, (req, res) => {
 });
 
 // POST /api/hediye-kurasi/:id/durum { status: 'acik' | 'kapali' }
-router.post('/:id/durum', requireAuth, (req, res) => {
+router.post('/:id/durum', requireKoordinator, (req, res) => {
   const k = getKura(req.params.id);
   if (!k) return res.status(404).json({ error: 'Kura bulunamadı' });
   const s = req.body?.status;
@@ -187,7 +187,7 @@ router.post('/:id/durum', requireAuth, (req, res) => {
 });
 
 // POST /api/hediye-kurasi/:id/cek { winner_count, backup_count } — kazananlar sunucuda seçilir
-router.post('/:id/cek', requireAuth, (req, res) => {
+router.post('/:id/cek', requireKoordinator, (req, res) => {
   const k = getKura(req.params.id);
   if (!k) return res.status(404).json({ error: 'Kura bulunamadı' });
   if (['cekildi', 'kaydedildi'].includes(k.status)) return res.status(409).json({ error: 'Bu kura zaten çekildi' });
@@ -219,7 +219,7 @@ router.post('/:id/cek', requireAuth, (req, res) => {
 });
 
 // POST /api/hediye-kurasi/:id/kaydet { name } — sitenin hediye arşivine (raffles) yazar
-router.post('/:id/kaydet', requireAuth, (req, res) => {
+router.post('/:id/kaydet', requireKoordinator, (req, res) => {
   const k = getKura(req.params.id);
   if (!k) return res.status(404).json({ error: 'Kura bulunamadı' });
   if (k.status !== 'cekildi') return res.status(409).json({ error: k.status === 'kaydedildi' ? 'Bu kura zaten kaydedildi' : 'Önce kurayı çek' });

@@ -33,7 +33,8 @@ export function useReorder({ items, updateFn, load, toast }) {
   return move;
 }
 
-export default function ReorderControls({ idx, total, onMove, className = '' }) {
+export default function ReorderControls({ idx, total, onMove, className = '', hidden = false }) {
+  if (hidden) return null;
   return (
     <div className={`inline-flex flex-col ${className}`}>
       <button

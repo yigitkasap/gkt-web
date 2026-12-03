@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import db from '../db.js';
-import { requireAuth, requireAdmin } from '../auth.js';
+import { requireAuth, requireAdmin, requireKoordinator } from '../auth.js';
 
 const router = Router();
 
@@ -11,7 +11,7 @@ router.get('/', (req, res) => {
 });
 
 // POST /api/milestones — editor+
-router.post('/', requireAuth, (req, res) => {
+router.post('/', requireKoordinator, (req, res) => {
   const { year, title, description, sort_order } = req.body;
   if (!title) return res.status(400).json({ error: 'Başlık gerekli' });
 
@@ -24,7 +24,7 @@ router.post('/', requireAuth, (req, res) => {
 });
 
 // PUT /api/milestones/:id — editor+
-router.put('/:id', requireAuth, (req, res) => {
+router.put('/:id', requireKoordinator, (req, res) => {
   const existing = db.prepare('SELECT * FROM milestones WHERE id = ?').get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Dönüm noktası bulunamadı' });
 

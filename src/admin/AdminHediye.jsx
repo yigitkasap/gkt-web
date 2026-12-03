@@ -99,6 +99,8 @@ export default function AdminHediye() {
 
 function KuraList() {
   const toast = useToast();
+  const user = useAuth();
+  const isManager = ['admin', 'koordinator'].includes(user.role); // K1: direktör görüntüler
   const navigate = useNavigate();
   const [items, setItems] = useState(null);
   const [form, setForm] = useState({ title: '', prize: '' });
@@ -122,7 +124,7 @@ function KuraList() {
         <p className="text-sm text-slate-500">Etkinlikte QR ile katılım alın, katılımcıları canlı izleyin, kurayı ekranda yapın.</p>
       </div>
 
-      <form onSubmit={create} className="bg-white rounded-xl border border-gray-200 p-4 grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+      {isManager && <form onSubmit={create} className="bg-white rounded-xl border border-gray-200 p-4 grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
         <div>
           <label htmlFor="hk-title" className="block text-sm font-medium text-slate-700 mb-1">Kura adı *</label>
           <input id="hk-title" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Örn. Kariyer Günleri 2026 Hediye Kurası" maxLength={120} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
@@ -135,7 +137,7 @@ function KuraList() {
           {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Kura oluştur
         </button>
         <p className="sm:col-span-3 text-xs text-slate-500">Oluşturunca QR kod ve 4 haneli salon kodu üretilir. Katılım siz açana kadar kapalı kalır. Hediye nakit olamaz; kura etkinlik içinde başlayıp bitmelidir.</p>
-      </form>
+      </form>}
 
       {items === null ? <div className="flex justify-center py-12"><Loader2 className="w-7 h-7 text-red-500 animate-spin" /></div>
         : items.length === 0 ? <div className="bg-white rounded-xl border border-gray-200 p-10 text-center text-sm text-slate-500">Henüz hediye kurası yok.</div>
@@ -187,7 +189,8 @@ export function KuraDetail() {
 
   const load = useCallback(() => api.getKura(id).then(setKura).catch(() => { toast('Kura bulunamadı', 'error'); navigate('/admin/hediye'); }), [id]);
   const loadRows = useCallback(() => api.getKuraKatilimcilar(id).then(setRows).catch(() => {}), [id]);
-  useEffect(() => { load(); loadRows(); }, [load, loadRows]);
+  const isManager = ['admin', 'koordinator'].includes(user.role); // K1: katılımcı listesi ve kura yönetimi koordinatör+
+  useEffect(() => { load(); if (isManager) loadRows(); }, [load, loadRows]);
 
   const live = useLive(id, !!kura && !kura.purged_at);
   const status = live.status || kura?.status;
@@ -272,7 +275,7 @@ export function KuraDetail() {
   }, [rows, search]);
 
   if (!kura) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 text-red-500 animate-spin" /></div>;
-  if (present) return <Presentation kura={kura} status={status} count={count} feed={live.feed} qr={qr} pool={pool} onDraw={drawFromPresentation} onClose={() => setParams({})} />;
+  if (present) return <Presentation kura={kura} status={status} count={count} feed={live.feed} qr={qr} pool={pool} onDraw={isManager ? drawFromPresentation : null} onClose={() => setParams({})} />;
 
   return (
     <div className="space-y-4">
@@ -287,11 +290,11 @@ export function KuraDetail() {
           <p className="text-sm text-slate-500 mt-0.5">{kura.prize ? <>Hediye: <strong className="text-slate-700">{kura.prize}</strong></> : 'Hediye belirtilmedi'}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {!drawn && <button onClick={() => { setEdit({ title: kura.title, prize: kura.prize || '' }); setEditOpen(true); }} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-slate-700 hover:bg-gray-50"><Pencil className="w-4 h-4" /> Düzenle</button>}
-          {!drawn && !kura.purged_at && (status === 'acik'
+          {isManager && !drawn && <button onClick={() => { setEdit({ title: kura.title, prize: kura.prize || '' }); setEditOpen(true); }} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-slate-700 hover:bg-gray-50"><Pencil className="w-4 h-4" /> Düzenle</button>}
+          {isManager && !drawn && !kura.purged_at && (status === 'acik'
             ? <button disabled={busy} onClick={() => setDurum('kapali')} className="flex items-center gap-2 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-semibold"><Lock className="w-4 h-4" /> Katılımı kapat</button>
             : <button disabled={busy} onClick={() => setDurum('acik')} className="flex items-center gap-2 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold"><Unlock className="w-4 h-4" /> Katılımı aç</button>)}
-          {!drawn && <button onClick={() => setSetupOpen(true)} disabled={!count} title={count ? '' : 'Henüz katılımcı yok'} className="flex items-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white rounded-lg text-sm font-semibold"><Dice5 className="w-4 h-4" /> Kurayı çek</button>}
+          {isManager && !drawn && <button onClick={() => setSetupOpen(true)} disabled={!count} title={count ? '' : 'Henüz katılımcı yok'} className="flex items-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white rounded-lg text-sm font-semibold"><Dice5 className="w-4 h-4" /> Kurayı çek</button>}
           {['admin', 'koordinator'].includes(user.role) && <button onClick={() => setConfirm({ type: 'kura' })} className="p-2 border border-gray-200 rounded-lg text-red-600 hover:bg-red-50" title="Kurayı sil" aria-label="Kurayı sil"><Trash2 className="w-4 h-4" /></button>}
         </div>
       </div>
@@ -303,7 +306,7 @@ export function KuraDetail() {
             <div className="flex flex-wrap gap-2">
               <button onClick={() => setShow({ results, seconds: 3, startAtEnd: true })} className="flex items-center gap-2 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold"><Maximize2 className="w-4 h-4" /> Sonuç ekranı</button>
               <button onClick={() => setShow({ results, seconds: 3, startAtEnd: false })} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-slate-700 hover:bg-gray-50"><RefreshCw className="w-4 h-4" /> Gösteriyi yeniden oynat</button>
-              {status === 'cekildi' && <button onClick={openSave} className="flex items-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold"><Archive className="w-4 h-4" /> Hediye arşivine kaydet</button>}
+              {isManager && status === 'cekildi' && <button onClick={openSave} className="flex items-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold"><Archive className="w-4 h-4" /> Hediye arşivine kaydet</button>}
               {status === 'kaydedildi' && <Link to="/admin/hediye?sekme=arsiv" className="flex items-center gap-2 px-3 py-2 border border-blue-200 bg-blue-50 text-blue-800 rounded-lg text-sm font-semibold no-underline"><Check className="w-4 h-4" /> Arşivde</Link>}
             </div>
           </div>
@@ -370,7 +373,7 @@ export function KuraDetail() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-200">
+          {isManager && <div className="bg-white rounded-xl border border-gray-200">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 border-b border-gray-100">
               <p className="font-semibold text-slate-800 text-sm">Katılımcılar <span className="text-slate-500 font-normal">({rows.length})</span></p>
               <div className="flex gap-2">
@@ -401,7 +404,7 @@ export function KuraDetail() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </div>}
         </div>
       </div>
 
@@ -449,7 +452,7 @@ function Presentation({ kura, status, count, feed, qr, pool, onDraw, onClose }) 
   const [drawBusy, setDrawBusy] = useState(false);
   const [drawError, setDrawError] = useState('');
   const [showDraw, setShowDraw] = useState(null);   // { results, seconds }
-  const canDraw = !['cekildi', 'kaydedildi'].includes(status) && count > 0;
+  const canDraw = !!onDraw && !['cekildi', 'kaydedildi'].includes(status) && count > 0;
   const startDraw = async ({ winner_count, backup_count, seconds }) => {
     setDrawBusy(true); setDrawError('');
     try { const results = await onDraw({ winner_count, backup_count }); setSetup(false); setShowDraw({ results, seconds }); }

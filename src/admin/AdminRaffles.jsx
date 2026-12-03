@@ -10,6 +10,7 @@ const EMPTY = { name: '', prize: '', winner_name: '', backup_names: '', raffle_d
 
 export default function AdminRaffles() {
   const user = useAuth();
+  const canEdit = ['admin', 'koordinator'].includes(user.role); // direktör görüntüler (K1)
   const toast = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -96,9 +97,9 @@ export default function AdminRaffles() {
             <p className="text-xs text-slate-400">Sitede görünen hediye kurası sonuçları. QR ile yapılan kuralar kaydedilince buraya düşer.</p>
           </div>
         </div>
-        <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition">
+        {canEdit && <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition">
           <Plus className="w-4 h-4" /> Elle kayıt ekle
-        </button>
+        </button>}
       </div>
 
       {/* Page-wide visibility toggle */}
@@ -128,7 +129,7 @@ export default function AdminRaffles() {
       {items.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
           <p className="text-slate-400">Henüz kayıt yok</p>
-          <button onClick={openNew} className="mt-3 text-sm text-red-500 hover:text-red-600 font-medium">+ İlk kaydı ekle</button>
+          {canEdit && <button onClick={openNew} className="mt-3 text-sm text-red-500 hover:text-red-600 font-medium">+ İlk kaydı ekle</button>}
         </div>
       ) : (
         <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
@@ -147,7 +148,7 @@ export default function AdminRaffles() {
             <tbody className="divide-y divide-gray-100">
               {items.map((m, i) => (
                 <tr key={m.id} className={`${i % 2 === 0 ? '' : 'bg-gray-50/50'} hover:bg-gray-100/50 transition`}>
-                  <td className="px-2 sm:px-4 py-3 align-top"><ReorderControls idx={i} total={items.length} onMove={move} /></td>
+                  <td className="px-2 sm:px-4 py-3 align-top"><ReorderControls hidden={!canEdit} idx={i} total={items.length} onMove={move} /></td>
                   <td className="px-2 sm:px-4 py-3 min-w-0">
                     <div className="flex items-start gap-2 sm:gap-3 min-w-0">
                       {m.image_path ? (
@@ -193,7 +194,7 @@ export default function AdminRaffles() {
                   <td className="px-2 sm:px-4 py-3 text-right align-top">
                     <div className="flex items-center justify-end gap-0.5 sm:gap-1">
                       <button onClick={() => setDrawingFor(m)} className="p-1.5 hover:bg-amber-50 rounded-lg text-amber-600 transition" title="Listeden kura çek"><Dice5 className="w-4 h-4" /></button>
-                      <button onClick={() => openEdit(m)} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-500 transition"><Pencil className="w-4 h-4" /></button>
+                      {canEdit && <button onClick={() => openEdit(m)} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-500 transition"><Pencil className="w-4 h-4" /></button>}
                       {user.role === 'admin' && <button onClick={() => setConfirm({ open: true, id: m.id })} className="p-1.5 hover:bg-red-50 rounded-lg text-red-500 transition"><Trash2 className="w-4 h-4" /></button>}
                     </div>
                   </td>

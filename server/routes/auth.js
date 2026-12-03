@@ -135,7 +135,7 @@ router.post('/users', requireAdmin, (req, res) => {
     if (!username || username.length < 2) return res.status(400).json({ error: 'Kullanıcı adı en az 2 karakter olmalı' });
     if (!validNewPassword(password)) return res.status(400).json({ error: 'Şifre 10-128 karakter olmalı' });
     if (role && !validateRole(role)) return res.status(400).json({ error: 'Geçersiz rol' });
-    if (['koordinator', 'direktor'].includes(role) && !validateDepartment(department)) return res.status(400).json({ error: 'Geçerli bir departman seçin' });
+    if (['koordinator', 'direktor'].includes(role) && (!department || !validateDepartment(department))) return res.status(400).json({ error: 'Koordinatör ve direktör için departman seçin' });
 
     const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
     if (existing) return res.status(409).json({ error: 'Bu kullanıcı adı zaten mevcut' });

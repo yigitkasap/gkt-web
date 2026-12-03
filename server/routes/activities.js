@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import db from '../db.js';
-import { requireAuth, requireAdmin } from '../auth.js';
+import { requireAuth, requireAdmin, requireKoordinator } from '../auth.js';
 import { validateAssetPath } from '../validate.js';
 
 const router = Router();
@@ -12,7 +12,7 @@ router.get('/', (req, res) => {
 });
 
 // POST /api/activities — editor+
-router.post('/', requireAuth, (req, res) => {
+router.post('/', requireKoordinator, (req, res) => {
   const { title, description, image_path, icon_name, sort_order } = req.body;
   if (!title) return res.status(400).json({ error: 'Başlık gerekli' });
   if (image_path && !validateAssetPath(image_path)) return res.status(400).json({ error: 'Geçersiz görsel yolu' });
@@ -26,7 +26,7 @@ router.post('/', requireAuth, (req, res) => {
 });
 
 // PUT /api/activities/:id — editor+
-router.put('/:id', requireAuth, (req, res) => {
+router.put('/:id', requireKoordinator, (req, res) => {
   const existing = db.prepare('SELECT * FROM activities WHERE id = ?').get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Aktivite bulunamadı' });
 
