@@ -30,3 +30,4 @@ Yerel üretim denemesi: `npm run build` ve ardından `NODE_ENV=production PORT=3
 | `docs/SEO-YAPAY-ZEKA.md` | SEO ve yapay zeka arama optimizasyonu |
 | `docs/GUVENLIK.md` | Güvenlik betiği, bulgular, sertleştirmeler |
 | `docs/SORUN-ANALIZI.md` | Bilinen sorunlar ve çözüm önerileri |
+| `docs/HEDIYE-KURASI.md` | Hediye kurası: etkinlik günü adımları, hukuki çerçeve, KVKK |
