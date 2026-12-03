@@ -15,6 +15,7 @@
  */
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -58,23 +59,41 @@ const SIR_KALIPLARI = [
   [/(JWT_SECRET|RECOVERY_SECRET|ADMIN_INITIAL_PASSWORD|DB_PASSWORD|API_KEY)\s*=\s*(?!process\.env)[^\s<'"`$]{6,}/, 'ortam değişkeni değeri koda yazılmış'],
   [/(password|şifre|sifre|passwd)["']?\s*[:=]\s*["'][^"'\s]{6,}["']/i, 'koda gömülü şifre'],
   [/hashSync\(\s*["'][^"']+["']/, 'sabit metinden şifre hash\'i (varsayılan şifre)'],
-  [/***SILINDI***|***SILINDI***|***SILINDI***/, 'eskiden sızmış panel şifresi'],
 ];
-const SIR_HARIC = (f) => f === 'scripts/guvenlik-kontrol.mjs' || f.startsWith('src/admin/demoData');
+// Eskiden sızmış panel şifreleri: repo herkese açık olduğu için şifrenin KENDİSİ değil SHA-256 özeti tutulur.
+const SIZMIS_SIFRE_SHA256 = new Set([
+  'bbf436b966ef7b6a829bd6029740c4876c0d253db7f6041c80f7398cd8596b79',
+  'b93cd82c6c055b902de9708852b4c05de8e741cbc679592c6eb2c9b8dac4599f',
+  'c4c2d26dffc06c917daf8c3aba29ad9d7ed37c0f4121dd4e81fb65de6325dbfa',
+]);
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const sizmisSifreVar = (metin) => (metin.match(/[^\s'"`<>=:,;(){}\[\]|]{6,32}/g) || []).some(t => SIZMIS_SIFRE_SHA256.has(sha256(t)));
+
+const SIR_HARIC = (f) => f.startsWith('src/admin/demoData');
 for (const f of okunur) {
   if (SIR_HARIC(f)) continue;
   const satirlar = fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n');
   satirlar.forEach((s, i) => {
-    for (const [re, ad] of SIR_KALIPLARI) if (re.test(s)) ekle('KRİTİK', 'sır', ad, `${f}:${i + 1}`);
+    // Betiğin kendi desen satırları kalıplara takılır; o dosyada yalnızca sızmış şifre özeti aranır
+    if (f !== 'scripts/guvenlik-kontrol.mjs') for (const [re, ad] of SIR_KALIPLARI) if (re.test(s)) ekle('KRİTİK', 'sır', ad, `${f}:${i + 1}`);
+    if (sizmisSifreVar(s)) ekle('KRİTİK', 'sır', 'eskiden sızmış panel şifresi', `${f}:${i + 1}`);
   });
 }
 
 if (OPT.gecmis) {
-  const desen = 'eyJhbGci|BEGIN .*PRIVATE KEY|***SILINDI***|***SILINDI***|JWT_SECRET=[A-Za-z0-9]|RECOVERY_SECRET=[A-Za-z0-9]';
+  const desen = 'eyJhbGci|BEGIN .*PRIVATE KEY|JWT_SECRET=[A-Za-z0-9]|RECOVERY_SECRET=[A-Za-z0-9]';
   let sonuc = '';
   try { sonuc = sh(`git log --all -p -G "${desen}" --format="commit %h" -- . ":(exclude)scripts/guvenlik-kontrol.mjs"`); } catch { /* eşleşme yok */ }
-  const commitler = [...new Set((sonuc.match(/^commit \w+/gm) || []).map(s => s.slice(7)))];
-  if (commitler.length) ekle('KRİTİK', 'git geçmişi', `sır içeren commit(ler): ${commitler.join(', ')} — geçmiş yeniden yazılmalı`, 'git');
+  const commitler = new Set((sonuc.match(/^commit \w+/gm) || []).map(s => s.slice(7)));
+  // Sızmış şifreler: geçmişteki tüm eklenen satırlar özetle taranır
+  let tumu = '';
+  try { tumu = sh('git log --all -p --format="commit %h"'); } catch { /* boş repo */ }
+  let simdiki = '';
+  for (const satir of tumu.split('\n')) {
+    if (satir.startsWith('commit ')) { simdiki = satir.slice(7); continue; }
+    if (satir.startsWith('+') && !satir.startsWith('+++') && sizmisSifreVar(satir)) commitler.add(simdiki);
+  }
+  if (commitler.size) ekle('KRİTİK', 'git geçmişi', `sır içeren commit(ler): ${[...commitler].join(', ')} — geçmiş yeniden yazılmalı`, 'git');
 }
 
 // ─────────────────────────────────────────────── 2. Kişisel veri (KVKK)
@@ -165,7 +184,7 @@ if (fs.existsSync(path.join(ROOT, 'dist'))) {
     if (/\.env|\.sqlite/.test(f)) ekle('KRİTİK', 'build', 'gizli dosya yayın paketinde', f);
   }
   const distJs = dist.filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
-  if (/***SILINDI***|RECOVERY_SECRET=|JWT_SECRET=/.test(distJs)) ekle('KRİTİK', 'build', 'yayın paketinde sır', 'dist/assets');
+  if (/RECOVERY_SECRET\s*=|JWT_SECRET\s*=/.test(distJs) || sizmisSifreVar(distJs)) ekle('KRİTİK', 'build', 'yayın paketinde sır', 'dist/assets');
 }
 
 // ─────────────────────────────────────────────── 5. Canlı site (yalnızca GET)
