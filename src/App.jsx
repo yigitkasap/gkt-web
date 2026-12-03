@@ -127,7 +127,7 @@ function MainLayout() {
   // it is absent from the nav (and unreachable) when the toggle is 'false'.
   const rafflesActive = settings.raffles_page_active === 'true';
   const visibleNav = rafflesActive
-    ? [...NAV.slice(0, 5), { label: "Hediye Kurası", id: "cekilis", path: PATHS.cekilis }, ...NAV.slice(5)]
+    ? [...NAV.slice(0, 5), { label: "Hediye Kurası", id: "hediye", path: PATHS.hediye }, ...NAV.slice(5)]
     : NAV;
 
   useEffect(() => {
@@ -215,11 +215,11 @@ function MainLayout() {
           <Route path="/clubcard" element={<Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" /></div>}><ClubCardPage /></Suspense>} />
           {/* Basılı kartlardaki QR kod /clupkart adresine gidiyor — kaldırma. */}
           {CLUBCARD_ALIASES.map(p => <Route key={p} path={p} element={<Navigate to="/clubcard" replace />} />)}
-          <Route path="/hediye-kurasi" element={<CekilisPage active={rafflesActive} navigate={navigate} />} />
-          <Route path="/cekilis" element={<Navigate to="/hediye-kurasi" replace />} />
+          <Route path="/hediye" element={<HediyePage active={rafflesActive} navigate={navigate} />} />
+          {/* Eski adresler: önceden paylaşılmış linkler kırılmasın */}
+          {["/hediye-kurasi", "/cekilis", "/cekilis-sonuclari"].map(p => <Route key={p} path={p} element={<Navigate to="/hediye" replace />} />)}
           {/* Backwards-compat redirect from old URL */}
-          <Route path="/cekilis-sonuclari" element={<Navigate to="/hediye-kurasi" replace />} />
-          <Route path="/gizlilik" element={<GizlilikPage navigate={navigate} />} />
+                    <Route path="/gizlilik" element={<GizlilikPage navigate={navigate} />} />
           <Route path="/kullanim-sartlari" element={<KullanimSartlariPage navigate={navigate} />} />
           <Route path="/kvkk" element={<KVKKPage navigate={navigate} />} />
           <Route path="/cerez" element={<CerezPage navigate={navigate} />} />
@@ -1482,7 +1482,7 @@ function LegalPageLayout({ title, children, navigate }) {
 /* ══════════════════════════════════════════════════════════════
    PAGE: ÇEKİLİŞ SONUÇLARI
    ══════════════════════════════════════════════════════════════ */
-function CekilisPage({ active, navigate }) {
+function HediyePage({ active, navigate }) {
   const [raffles, setRaffles] = useState(null);
 
   useEffect(() => {

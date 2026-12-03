@@ -184,7 +184,7 @@ function pageFor(pathname) {
       ld: [organization(s)],
       body: `<h1>GKT Club Card</h1><p>Bir kart, birçok ayrıcalık. GKT Mutfak üyelerine ${esc(period)} döneminde geçerli indirimler.</p>${list(partners.map(x => `<li>${esc(x.name)} — ${esc((x.offers || []).map(offerText).join(', '))}${x.branch ? ` · ${esc(x.branch)}` : ''}${x.conditions ? ` · ${esc(String(x.conditions).split(String.fromCharCode(10)).join('; '))}` : ''}</li>`))}` };
   }
-  if (p === '/hediye-kurasi') {
+  if (p === '/hediye') {
     return { ...base, path: p, robots: 'noindex, follow', title: 'Hediye Kurası | Akdeniz GKT', description: 'Akdeniz GKT etkinliklerinde yapılan hediye kuralarının sonuçları.', ld: [organization(s)], body: '<h1>Hediye Kurası</h1>' };
   }
   if (LEGAL[p]) {

@@ -278,7 +278,7 @@ export default function RaffleDrawer({ open, onClose, raffleName, onSaveWinner, 
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `cekilis-${Date.now()}.txt`;
+    a.download = `hediye-kurasi-${Date.now()}.txt`;
     a.click();
     URL.revokeObjectURL(url);
   };

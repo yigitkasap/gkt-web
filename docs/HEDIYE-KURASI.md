@@ -33,7 +33,7 @@ MPİ'nin Çekilişevi sisteminden (cekilisevi.gov.tr) görüş almak en güvenli
    Katılım otomatik kapanır. *Animasyonu atla* ile tüm sonuçlar hemen görünür.
    Gelmeyen kazananın yerine sıradaki yedek geçer.
 5. **Kaydet:** gösteri sonunda ya da sonuç panelinde *Hediye arşivine kaydet* → kayıt adı.
-   Sonuç sitede `/hediye-kurasi` sayfasında görünür (sayfa Arşiv sekmesinden açılıp kapatılır).
+   Sonuç sitede `/hediye` sayfasında görünür (sayfa Arşiv sekmesinden açılıp kapatılır).
 
 ## Teknik
 | Parça | Yer |
@@ -42,7 +42,7 @@ MPİ'nin Çekilişevi sisteminden (cekilisevi.gov.tr) görüş almak en güvenli
 | Tablolar | `hediye_kuralari`, `hediye_katilimcilar`, `hediye_sonuclar` (`server/db.js`) |
 | Katılım formu | `src/KatilPage.jsx` (`/katil/<anahtar>`, site düzeni dışında, noindex) |
 | Panel | `src/admin/AdminHediye.jsx` (liste, ayrıntı, sunum ekranı), `src/admin/HediyeKuraEkrani.jsx` (kurulum + gösteri) |
-| Site arşivi | `CekilisPage` → `/hediye-kurasi` (`src/App.jsx`); eski `/cekilis` 301 ile yönlenir |
+| Site arşivi | `HediyePage` → `/hediye` (`src/App.jsx`); eski `/hediye-kurasi`, `/cekilis`, `/cekilis-sonuclari` 301 ile yönlenir |
 
 - Katılım uçları genel hız sınırından muaftır (kampüs Wi-Fi'ında yüzlerce kişi tek IP'yi paylaşır); kendi sınırları vardır (katılım 600/dk/IP).
 - Yük testi (yerel): 2000 eşzamanlı katılım 1,5 sn, hata yok. Veritabanı katmanının bellek düzeltmesi bu yük için gereklidir (bkz. `server/db.js` başındaki not).

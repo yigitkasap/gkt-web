@@ -110,7 +110,7 @@ export default function AdminRaffles() {
           </div>
           <p className="text-xs text-slate-500 mt-1">
             {pageActive
-              ? 'Sitede navbar\'da görünüyor, ziyaretçiler /cekilis sayfasına erişebilir.'
+              ? 'Sitede navbar\'da görünüyor, ziyaretçiler /hediye sayfasına erişebilir.'
               : 'Sayfa navbar\'da gizli ve URL üzerinden doğrudan erişilemez.'}
           </p>
         </div>
