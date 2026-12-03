@@ -9,7 +9,7 @@ import {
 import { api } from './adminApi';
 import { useAuth, useToast, Modal, ConfirmDialog } from './AdminApp';
 import AdminRaffles from './AdminRaffles';
-import DrawShow, { DrawSetup } from './HediyeKuraEkrani';
+import DrawShow, { DrawSetup, PresentDrawSetup } from './HediyeKuraEkrani';
 
 /* Hediye Kurası — QR ile katılım, canlı takip, kura ve arşiv.
    "Çekiliş" kelimesi kullanılmaz (yönetim kararı): her yerde "hediye kurası". */
@@ -246,6 +246,13 @@ export function KuraDetail() {
     finally { setDrawing(false); }
   };
 
+  // Sunum ekranından kura: paneli göstermeden (ayrı pencerede de çalışır)
+  const drawFromPresentation = async ({ winner_count, backup_count }) => {
+    const r = await api.drawKura(id, { winner_count, backup_count });
+    load();
+    return { winners: r.winners, backups: r.backups };
+  };
+
   const openSave = () => {
     setShow(null); setSaveName(kura.title); setSaveOpen(true);
     api.getSettings().then(s => setArchiveActive(s.raffles_page_active === 'true')).catch(() => setArchiveActive(null));
@@ -265,7 +272,7 @@ export function KuraDetail() {
   }, [rows, search]);
 
   if (!kura) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 text-red-500 animate-spin" /></div>;
-  if (present) return <Presentation kura={kura} status={status} count={count} feed={live.feed} qr={qr} onClose={() => setParams({})} />;
+  if (present) return <Presentation kura={kura} status={status} count={count} feed={live.feed} qr={qr} pool={pool} onDraw={drawFromPresentation} onClose={() => setParams({})} />;
 
   return (
     <div className="space-y-4">
@@ -436,15 +443,26 @@ export function KuraDetail() {
 
 /* ═════════════ SUNUM EKRANI (projeksiyon) ═════════════ */
 
-function Presentation({ kura, status, count, feed, qr, onClose }) {
+function Presentation({ kura, status, count, feed, qr, pool, onDraw, onClose }) {
   const ref = useRef(null);
+  const [setup, setSetup] = useState(false);
+  const [drawBusy, setDrawBusy] = useState(false);
+  const [drawError, setDrawError] = useState('');
+  const [showDraw, setShowDraw] = useState(null);   // { results, seconds }
+  const canDraw = !['cekildi', 'kaydedildi'].includes(status) && count > 0;
+  const startDraw = async ({ winner_count, backup_count, seconds }) => {
+    setDrawBusy(true); setDrawError('');
+    try { const results = await onDraw({ winner_count, backup_count }); setSetup(false); setShowDraw({ results, seconds }); }
+    catch (err) { setDrawError(err.message || 'Kura başlatılamadı'); }
+    finally { setDrawBusy(false); }
+  };
   const [bump, setBump] = useState(false);
   const prev = useRef(count);
   useEffect(() => {
     if (count !== prev.current) { prev.current = count; setBump(true); const t = setTimeout(() => setBump(false), 350); return () => clearTimeout(t); }
   }, [count]);
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement) onClose(); if (e.key === 'f' || e.key === 'F') toggleFs(); };
+    const onKey = (e) => { if (e.target?.tagName === 'INPUT') return; if (document.querySelector('[role=dialog][aria-label="Hediye kurası"], [role=dialog][aria-label="Kurayı çek"]')) return; if (e.key === 'Escape' && !document.fullscreenElement) onClose(); if (e.key === 'f' || e.key === 'F') toggleFs(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
@@ -461,9 +479,12 @@ function Presentation({ kura, status, count, feed, qr, onClose }) {
           <img src="/assets/logo_gkt.png" alt="" className="w-[3.2vw] min-w-10 h-auto" />
           <div className="leading-tight"><p className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-bold text-[1.4vw]">Akdeniz GKT</p><p className="text-white/60 text-[0.95vw]">Girişimcilik ve Kariyer Topluluğu</p></div>
         </div>
-        <div className="flex gap-2 opacity-40 hover:opacity-100 transition">
+        <div className="flex items-center gap-2">
+          {canDraw && <button onClick={() => { setDrawError(''); setSetup(true); }} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600/90 hover:bg-red-600 text-white text-sm font-bold opacity-70 hover:opacity-100 transition"><Dice5 className="w-4 h-4" /> Kurayı çek</button>}
+          <div className="flex gap-2 opacity-40 hover:opacity-100 transition">
           <button onClick={toggleFs} className="p-2 rounded-lg hover:bg-white/10" title="Tam ekran (F)" aria-label="Tam ekran"><Maximize2 className="w-5 h-5" /></button>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-white/10" title="Kapat (Esc)" aria-label="Sunumu kapat"><X className="w-5 h-5" /></button>
+          </div>
         </div>
       </div>
 
@@ -505,6 +526,8 @@ function Presentation({ kura, status, count, feed, qr, onClose }) {
         </div>
       </div>
       <p className="relative text-center text-white/50 text-[0.9vw] pb-[2vh]">Hediyeler nakit değildir. Kura bu etkinlikte, yalnızca katılımcılar arasında yapılır.</p>
+      {setup && <PresentDrawSetup participantCount={count} busy={drawBusy} error={drawError} onStart={startDraw} onClose={() => setSetup(false)} />}
+      {showDraw && <DrawShow kura={kura} results={showDraw.results} pool={pool} seconds={showDraw.seconds} onClose={() => setShowDraw(null)} />}
     </div>,
     document.body
   );

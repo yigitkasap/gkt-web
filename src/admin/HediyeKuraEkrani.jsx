@@ -58,6 +58,55 @@ export function DrawSetup({ open, onClose, participantCount, onStart, busy }) {
   );
 }
 
+/* ═════════════ SUNUM EKRANINDA KURULUM (koyu, projeksiyonda) ═════════════ */
+
+export function PresentDrawSetup({ participantCount, busy, error, onStart, onClose }) {
+  const [winners, setWinners] = useState(1);
+  const [backups, setBackups] = useState(2);
+  const [seconds, setSeconds] = useState(4);
+  const w = Math.max(1, Math.min(winners || 1, participantCount || 1));
+  const b = Math.max(0, Math.min(backups || 0, Math.max(0, (participantCount || 0) - w)));
+  const field = 'w-full px-3 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white text-lg text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500';
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+  return createPortal(
+    <div className="fixed inset-0 z-[105] bg-black/70 backdrop-blur-sm flex items-center justify-center p-6" style={{ fontFamily: "'DM Sans', system-ui, sans-serif" }} role="dialog" aria-modal="true" aria-label="Kurayı çek">
+      <div className="w-full max-w-lg rounded-2xl bg-slate-900 border border-white/10 shadow-2xl p-6 text-white">
+        <div className="flex items-center justify-between">
+          <p className={`${DISPLAY} text-xl font-extrabold flex items-center gap-2`}><Dice5 className="w-5 h-5 text-red-400" /> Kurayı çek</p>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 text-white/60" aria-label="Vazgeç"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="mt-5 grid grid-cols-3 gap-3">
+          {[['ps-w', 'Kazanan', winners, v => setWinners(parseInt(v, 10) || ''), 1],
+            ['ps-b', 'Yedek', backups, v => setBackups(parseInt(v, 10) || 0), 0],
+            ['ps-s', 'Saniye', seconds, v => setSeconds(Math.min(30, Math.max(1, parseFloat(v) || 1))), 1]].map(([id, label, val, set, min]) => (
+            <div key={id}>
+              <label htmlFor={id} className="block text-xs font-semibold uppercase tracking-wider text-white/60 mb-1.5">{label}</label>
+              <input id={id} type="number" min={min} step={id === 'ps-s' ? 0.5 : 1} value={val} onChange={e => set(e.target.value)} className={field} />
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-sm text-white/80">
+          <strong className="text-white">{participantCount}</strong> katılımcı arasından <strong className="text-white">{w}</strong> kazanan{b ? <> ve <strong className="text-white">{b}</strong> yedek</> : ''}; her kazanan <strong className="text-white">{seconds} sn</strong>'de bir açıklanır.
+        </p>
+        <p className="mt-2 text-xs text-white/60">Kura başlayınca katılım kapanır ve sonuç kesinleşir.</p>
+        {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
+        <div className="mt-6 flex justify-end gap-2">
+          <button onClick={onClose} className="px-4 py-2.5 rounded-xl text-sm text-white/70 hover:bg-white/10">Vazgeç</button>
+          <button disabled={busy || !participantCount} onClick={() => onStart({ winner_count: w, backup_count: b, seconds })}
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 text-sm ${DISPLAY} font-bold`}>
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Dice5 className="w-4 h-4" />} Kurayı başlat
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 /* ═════════════ KONFETİ ═════════════ */
 
 const COLORS = ['#ef4444', '#f97316', '#facc15', '#ffffff', '#f43f5e', '#fb7185'];
