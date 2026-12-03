@@ -45,7 +45,6 @@ export default function DepartmanlarPage() {
         <title>Departmanlar | Akdeniz GKT</title>
         <meta name="description" content="Medya ve IT, Etkinlik ve Organizasyon, Kurumsal İlişkiler, Üye İlişkileri — GKT departman yapısı." />
         <link rel="canonical" href="https://akdenizgkt.com/departmanlar" />
-        <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Anasayfa","item":"https://akdenizgkt.com/"},{"@type":"ListItem","position":2,"name":"Departmanlar","item":"https://akdenizgkt.com/departmanlar"}]})}</script>
       </Helmet>
       <PageHeader icon={Users} badge="Organizasyon" title="Departmanlarımız" desc="GKT dört ana departman altında organize oluyor. Her biri topluluğun farklı bir yetkinlik alanını temsil eder." />
 

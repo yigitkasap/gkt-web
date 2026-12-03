@@ -49,7 +49,6 @@ export default function IletisimPage({ navigate }) {
         <title>İletişim | Akdeniz GKT</title>
         <meta name="description" content="Akdeniz Üniversitesi GKT ile iletişime geçin. Üyelik başvurusu, iş birliği ve sorularınız için." />
         <link rel="canonical" href="https://akdenizgkt.com/iletisim" />
-        <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Anasayfa","item":"https://akdenizgkt.com/"},{"@type":"ListItem","position":2,"name":"İletişim","item":"https://akdenizgkt.com/iletisim"}]})}</script>
       </Helmet>
       <PageHeader icon={Mail} badge="İletişim" title="Bize Ulaşın" desc="Soru, öneri veya iş birliği tekliflerin için bizimle iletişime geçebilirsin. Üyelik başvurusu yapmak istiyorsan da doğru yerdesin!" />
 

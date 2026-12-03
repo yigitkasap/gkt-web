@@ -4,6 +4,7 @@ import { Helmet } from 'react-helmet-async';
 import { ArrowLeft, CalendarDays, Tag, Share2, Twitter, Facebook, Linkedin, Loader2, Newspaper } from 'lucide-react';
 import { fetchBlogBySlug, fetchBlog } from './api';
 import DOMPurify from 'dompurify';
+import { trTarih } from './ortak';
 
 const SITE_URL = 'https://akdenizgkt.com';
 
@@ -63,17 +64,6 @@ export default function BlogDetailPage() {
         <meta name="article:author" content="Akdeniz GKT" />
         <meta name="article:published_time" content={post.date} />
         <meta name="article:section" content={post.category} />
-        <script type="application/ld+json">{JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "Article",
-          "headline": post.title,
-          "description": post.excerpt,
-          "datePublished": post.date,
-          "dateModified": post.updated_at,
-          "author": { "@type": "Organization", "name": "Akdeniz GKT" },
-          "publisher": { "@type": "Organization", "name": "Akdeniz GKT", "logo": { "@type": "ImageObject", "url": SITE_URL + "/assets/logo_gkt.png" } }
-        })}</script>
-        <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Anasayfa","item":"https://akdenizgkt.com/"},{"@type":"ListItem","position":2,"name":"Blog","item":"https://akdenizgkt.com/blog"},{"@type":"ListItem","position":3,"name":post.title,"item":shareUrl}]})}</script>
       </Helmet>
 
       <article className="min-h-screen bg-white" style={{ fontFamily: "'DM Sans', 'Segoe UI', system-ui, sans-serif" }}>
@@ -95,7 +85,7 @@ export default function BlogDetailPage() {
           {/* Meta */}
           <div className="flex items-center gap-3 mb-4">
             {post.category && <span className="px-2.5 py-0.5 bg-red-100 text-red-600 rounded-full text-xs font-bold" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{post.category}</span>}
-            {post.date && <span className="flex items-center gap-1 text-xs text-slate-400"><CalendarDays className="w-3 h-3" /> {post.date}</span>}
+            {post.date && <span className="flex items-center gap-1 text-xs text-slate-400"><CalendarDays className="w-3 h-3" /> {trTarih(post.date)}</span>}
             <span className="text-xs text-slate-400">GKT Medya</span>
           </div>
 

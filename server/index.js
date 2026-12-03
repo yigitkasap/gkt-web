@@ -10,7 +10,7 @@ import sharp from 'sharp';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { requireAuth, optionalAuth } from './auth.js';
-import { renderPage, renderApp } from './seo.js';
+import { renderPage, renderApp, sitemapXml, llmsTxt } from './seo.js';
 
 // Import routes
 import authRoutes from './routes/auth.js';
@@ -286,22 +286,11 @@ app.get(/.*/, (req, res, next) => {
 // UGZ sayfası kaldırıldı (Kasım 2026) — eski linkler ana sayfaya.
 app.get('/ugz', (req, res) => res.redirect(301, '/'));
 
-// ═══════ SITEMAP ═══════
-app.get('/sitemap.xml', (req, res) => {
-  const posts = db.prepare("SELECT slug, updated_at FROM blog_posts WHERE slug IS NOT NULL AND slug != '' AND COALESCE(is_published, 1) = 1").all();
-  const baseUrl = 'https://akdenizgkt.com';
-  const staticPages = [
-    { loc: '/', cf: 'weekly', p: '1.0' }, { loc: '/hakkimizda', cf: 'monthly', p: '0.8' },
-    { loc: '/etkinlikler', cf: 'weekly', p: '0.8' }, { loc: '/departmanlar', cf: 'monthly', p: '0.8' },
-    { loc: '/blog', cf: 'weekly', p: '0.8' }, { loc: '/iletisim', cf: 'monthly', p: '0.8' },
-  ];
-  let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
-  for (const pg of staticPages) xml += `  <url><loc>${baseUrl}${pg.loc}</loc><changefreq>${pg.cf}</changefreq><priority>${pg.p}</priority></url>\n`;
-  for (const post of posts) xml += `  <url><loc>${baseUrl}/blog/${post.slug}</loc><changefreq>monthly</changefreq><priority>0.7</priority>${post.updated_at ? `<lastmod>${post.updated_at.split(' ')[0]}</lastmod>` : ''}</url>\n`;
-  xml += '</urlset>';
-  res.set('Content-Type', 'application/xml');
-  res.send(xml);
-});
+// ═══════ SITEMAP + YAPAY ZEKA ÖZETİ (veritabanından, seo.js) ═══════
+// Not: statik kökte (akdenizg/public) aynı adlı dosya varsa LiteSpeed onu sunar — eski llms*.txt sunucudan silinmeli.
+app.get('/sitemap.xml', (req, res) => res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(sitemapXml()));
+app.get('/llms.txt', (req, res) => res.type('text/plain; charset=utf-8').set('Cache-Control', 'public, max-age=3600').send(llmsTxt(false)));
+app.get('/llms-full.txt', (req, res) => res.type('text/plain; charset=utf-8').set('Cache-Control', 'public, max-age=3600').send(llmsTxt(true)));
 
 // ═══════ PRODUCTION STATIC SERVING ═══════
 if (isProd) {

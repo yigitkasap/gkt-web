@@ -120,3 +120,13 @@ export function NotFoundPage({ navigate }) {
     </>
   );
 }
+
+// "2026-03-04" → "4 Mart 2026"; tanınmayan biçim olduğu gibi döner
+const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+export function trTarih(d) {
+  const m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${Number(m[3])} ${AYLAR[Number(m[2]) - 1]} ${m[1]}` : (d || "");
+}
+
+// Etkinlik görseli alt metni: ad + tarih + yer (görsel aramada ve ekran okuyucuda anlamlı olsun)
+export const etkinlikAlt = (ev) => [ev.title, trTarih(ev.date), ev.location || ev.loc].filter(Boolean).join(" — ");

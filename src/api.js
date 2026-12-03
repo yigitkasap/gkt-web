@@ -40,5 +40,6 @@ export const fetchSponsors = () => get('/sponsors');
 export const fetchMilestones = () => get('/milestones');
 export const fetchActivities = () => get('/activities');
 export const fetchBlogBySlug = (slug) => get(`/blog/slug/${slug}`);
+export const fetchEventBySlug = (slug) => get(`/events/slug/${encodeURIComponent(slug)}`);
 export const fetchRaffles = () => get('/raffles');
 export const fetchClubcard = () => get('/clubcard');

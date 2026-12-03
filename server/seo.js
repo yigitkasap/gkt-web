@@ -10,8 +10,10 @@
  *
  * React açılınca #root içeriğini kendi çizdiği sayfayla değiştirir; özet görsel olarak gizlidir
  * (ekran okuyucu/kopya ile aynı içerik — gizleme değil, JS'siz okuyucular için anlık görüntü).
- * Etiketler data-rh="true" taşır: react-helmet-async açılışta bunları kendi etiketleriyle değiştirir,
- * böylece JS çalıştıran tarayıcılarda tekrar eden (duplicate) etiket oluşmaz.
+ * Başlık/meta etiketleri data-rh="true" taşır: react-helmet-async açılışta bunları kendi etiketleriyle değiştirir,
+ * böylece JS çalıştıran tarayıcılarda tekrar eden (duplicate) etiket oluşmaz. JSON-LD ise yalnızca burada
+ * üretilir (React tarafında yok) ve data-rh taşımaz — Helmet silmez, tek kaynak burasıdır.
+ * Site haritası (/sitemap.xml) ve yapay zeka özeti (/llms.txt, /llms-full.txt) da buradan, veritabanından üretilir.
  * Bilinmeyen adresler gerçek 404 döner (önceden her adres 200 dönüyordu → "soft 404").
  */
 import fs from 'fs';
@@ -40,7 +42,9 @@ const stripHtml = (html) => String(html || '')
   .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
   .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
 const clip = (s, n = 160) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).replace(/\s+\S*$/, '')}…` : t; };
-const jsonLd = (obj) => `<script type="application/ld+json" data-rh="true">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`;
+// data-rh YOK: React (Helmet) açılınca bu etiketleri silmez. Yapılandırılmış verinin tek kaynağı sunucudur;
+// her adres sunucudan ilk kez açıldığında o sayfanın verisi gelir (arama motorları her adresi ayrı açar).
+const jsonLd = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`;
 const isoDate = (d) => (/^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? String(d).slice(0, 10) : null);
 const trDate = (d) => {
   const iso = isoDate(d); if (!iso) return d || '';
@@ -51,21 +55,34 @@ const q = (sql, ...p) => { try { return db.prepare(sql).all(...p); } catch { ret
 const settings = () => Object.fromEntries(q('SELECT key, value FROM settings').map(r => [r.key, r.value]));
 
 // ─────────────────────────────────────────────── yapılandırılmış veri
+// Sosyal hesap adresleri: ?locale=tr_TR, ?lang=… gibi ekler atılır (aynı hesabın tek adresi olsun)
+const cleanUrl = (u) => { try { const x = new URL(u); x.search = ''; x.hash = ''; return x.toString(); } catch { return null; } };
+const socials = (s) => ['social_instagram', 'social_linkedin', 'social_youtube', 'social_twitter', 'social_facebook', 'social_tiktok']
+  .map(k => s[k]).filter(u => /^https:\/\//.test(u || '')).map(cleanUrl).filter(Boolean);
+// Telefon: panelde yazıldığı biçimden uluslararası biçime (+90…); tanınmazsa eklenmez
+const intlPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); const n = d.startsWith('90') ? d.slice(2) : d.replace(/^0/, ''); return n.length === 10 ? `+90${n}` : null; };
+const ORG_DESC = "2002'den bu yana Akdeniz Üniversitesi öğrencilerine kariyer rehberliği, girişimcilik kültürü ve profesyonel gelişim fırsatları sunan öğrenci topluluğu.";
+
 function organization(s) {
-  const sameAs = ['social_instagram', 'social_youtube', 'social_linkedin', 'social_twitter', 'social_facebook', 'social_tiktok']
-    .map(k => s[k]).filter(u => /^https?:\/\//.test(u || ''));
+  const sameAs = socials(s);
+  const phone = intlPhone(s.contact_phone);
   return {
     '@context': 'https://schema.org',
-    '@type': 'Organization',
+    '@type': 'EducationalOrganization',
     '@id': `${SITE}/#organization`,
     name: ORG_NAME,
-    alternateName: ['Akdeniz GKT', 'GKT'],
+    alternateName: ['Akdeniz GKT', 'GKT', 'Akdeniz Üniversitesi GKT'],
     url: `${SITE}/`,
-    logo: `${SITE}/assets/logo_gkt.png`,
+    logo: { '@type': 'ImageObject', url: `${SITE}/assets/logo_gkt.png`, width: 626, height: 626 },
+    image: DEFAULT_IMAGE,
     foundingDate: '2002',
-    description: "2002'den bu yana Akdeniz Üniversitesi öğrencilerine kariyer rehberliği, girişimcilik kültürü ve profesyonel gelişim fırsatları sunan öğrenci topluluğu.",
+    description: ORG_DESC,
     email: s.contact_email || 'info@akdenizgkt.com',
+    ...(phone ? { telephone: phone } : {}),
     address: { '@type': 'PostalAddress', streetAddress: s.contact_address || 'Akdeniz Üniversitesi', addressLocality: 'Konyaaltı', addressRegion: 'Antalya', addressCountry: 'TR' },
+    contactPoint: [{ '@type': 'ContactPoint', contactType: 'üyelik, sponsorluk ve iş birliği', email: s.contact_email || 'info@akdenizgkt.com', ...(phone ? { telephone: phone } : {}), areaServed: 'TR', availableLanguage: ['tr'] }],
+    areaServed: [{ '@type': 'City', name: 'Antalya' }, { '@type': 'Country', name: 'Türkiye' }],
+    knowsAbout: ['Girişimcilik', 'Kariyer planlama', 'Staj', 'Kariyer günleri', 'Öğrenci toplulukları', 'Etkinlik organizasyonu', 'Kişisel gelişim'],
     parentOrganization: { '@type': 'CollegeOrUniversity', name: 'Akdeniz Üniversitesi', url: 'https://www.akdeniz.edu.tr/' },
     sameAs: sameAs.length ? sameAs : ['https://www.instagram.com/akdenizgkt/', 'https://x.com/AkdenizGKT', 'https://www.facebook.com/akdenizgkt/'],
   };
@@ -73,10 +90,11 @@ function organization(s) {
 const website = () => ({ '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: 'Akdeniz GKT', inLanguage: 'tr-TR', publisher: { '@id': `${SITE}/#organization` } });
 const breadcrumb = (items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ name: 'Anasayfa', path: '/' }, ...items].map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name, item: `${SITE}${it.path}` })) });
 const faqPage = (items) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) });
+const eventUrl = (e) => (e.slug ? `${SITE}/etkinlikler/${e.slug}` : undefined);
 const eventLd = (e) => {
   const start = isoDate(e.date); if (!start) return null;
   return {
-    '@context': 'https://schema.org', '@type': 'Event', name: e.title, startDate: start,
+    '@context': 'https://schema.org', '@type': 'Event', name: e.title, startDate: start, url: eventUrl(e), inLanguage: 'tr-TR',
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', eventStatus: 'https://schema.org/EventScheduled',
     location: { '@type': 'Place', name: e.location || 'Akdeniz Üniversitesi', address: { '@type': 'PostalAddress', addressLocality: 'Antalya', addressCountry: 'TR' } },
     description: clip(e.description, 300) || undefined, image: e.image_path ? [abs(e.image_path)] : undefined,
@@ -89,7 +107,8 @@ const section = (title, inner) => `<section><h2>${esc(title)}</h2>${inner}</sect
 const list = (items) => `<ul>${items.join('')}</ul>`;
 const faqHtml = (items) => section('Sıkça Sorulan Sorular', items.map(f => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join(''));
 const navHtml = () => `<nav aria-label="Site"><ul>${[['/', 'Anasayfa'], ['/hakkimizda', 'Hakkımızda'], ['/etkinlikler', 'Etkinlikler'], ['/departmanlar', 'Departmanlar'], ['/blog', 'Blog'], ['/iletisim', 'İletişim']].map(([h, t]) => `<li><a href="${h}">${t}</a></li>`).join('')}</ul></nav>`;
-const eventsHtml = (title, rows) => rows.length ? section(title, list(rows.map(e => `<li><h3>${esc(e.title)}</h3><p>${esc([trDate(e.date), e.location].filter(Boolean).join(' · '))}</p>${e.description ? `<p>${esc(clip(e.description, 400))}</p>` : ''}</li>`))) : '';
+const eventTitleHtml = (e) => e.slug ? `<a href="/etkinlikler/${esc(e.slug)}">${esc(e.title)}</a>` : esc(e.title);
+const eventsHtml = (title, rows) => rows.length ? section(title, list(rows.map(e => `<li><h3>${eventTitleHtml(e)}</h3><p>${esc([trDate(e.date), e.location].filter(Boolean).join(' · '))}</p>${e.description ? `<p>${esc(clip(e.description, 400))}</p>` : ''}</li>`))) : '';
 const activities = () => { const r = q('SELECT title, description FROM activities ORDER BY sort_order ASC, id ASC'); return r.length ? r : ACTIVITIES.map(a => ({ title: a.title, description: a.desc })); };
 const activitiesHtml = () => section('Faaliyetlerimiz', list(activities().map(a => `<li><h3>${esc(a.title)}</h3><p>${esc(a.description)}</p></li>`)));
 const blogPosts = (limit) => q(`SELECT title, slug, date, excerpt, category, cover_image FROM blog_posts WHERE slug IS NOT NULL AND slug != '' AND COALESCE(is_published, 1) = 1 ORDER BY is_featured DESC, date DESC, id DESC${limit ? ' LIMIT ' + Number(limit) : ''}`);
@@ -122,7 +141,8 @@ function pageFor(pathname) {
     const rows = (ms.length ? ms : MILESTONES.map(m => ({ year: m.year, title: m.title, description: m.text })));
     return { ...base, path: p, title: 'Hakkımızda | Akdeniz GKT',
       description: "Akdeniz Üniversitesi GKT'nin vizyonu, misyonu, yönetim kadrosu ve 2002'den bugüne tarihçesi.",
-      ld: [...base.ld, breadcrumb([{ name: 'Hakkımızda', path: p }]), faqPage(ABOUT_FAQ)],
+      ld: [...base.ld, breadcrumb([{ name: 'Hakkımızda', path: p }]), faqPage(ABOUT_FAQ),
+        { '@context': 'https://schema.org', '@type': 'AboutPage', url: `${SITE}${p}`, name: 'Hakkımızda | Akdeniz GKT', inLanguage: 'tr-TR', about: { '@id': `${SITE}/#organization` }, mainEntity: { '@id': `${SITE}/#organization` } }],
       body: `<h1>Biz Kimiz?</h1><p>2002 yılından bu yana Akdeniz Üniversitesi öğrencilerine hem akademik hem de iş yaşamlarına destek olmak, girişimcilik kültürünü yaymak ve sosyal sorumluluk alanında duyarlı bireyler yetiştirmek amacıyla faaliyet yürütüyoruz.</p>${section('Vizyonumuz', "<p>Girişimci, akılcı, ilkeli ve sorumlu yaklaşımımızla alışılmışın dışında Türkiye'nin önde gelen öğrenci topluluğu olmak.</p>")}${section('Misyonumuz', '<p>Girişimci ve yenilikçi ruha sahip, toplumsal değerlere bağlı, iyi eğitimli sosyal bireylerin yetişmesine ve her bir üyesinin networkünü, vizyonunu ve entelektüel sermayesini genişletmesine fırsat sağlamak ve öncülük etmek.</p>')}${section('Tarihçe', list(rows.map(m => `<li><strong>${esc(m.year)}</strong> — ${esc(m.title)}: ${esc(m.description)}</li>`)))}${faqHtml(ABOUT_FAQ)}` };
   }
   if (p === '/etkinlikler') {
@@ -130,8 +150,22 @@ function pageFor(pathname) {
     const past = q(`SELECT * FROM events WHERE ${PAST_WHERE} ORDER BY date DESC, id DESC LIMIT 12`);
     return { ...base, path: p, title: 'Etkinlikler | Akdeniz GKT',
       description: 'Kariyer günleri, teknik geziler, girişimcilik zirveleri, atölyeler ve daha fazlası: Akdeniz GKT etkinlik takvimi ve geçmiş etkinlikler.',
-      ld: [...base.ld, breadcrumb([{ name: 'Etkinlikler', path: p }]), ...up.map(eventLd).filter(Boolean)],
+      ld: [...base.ld, breadcrumb([{ name: 'Etkinlikler', path: p }]), ...up.map(eventLd).filter(Boolean),
+        ...(up.length + past.length ? [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Akdeniz GKT etkinlikleri',
+          itemListElement: [...up, ...past].filter(e => e.slug).map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: eventUrl(e), name: e.title })) }] : [])],
       body: `<h1>Etkinliklerimiz</h1><p>Ulusal zirvelerden kariyer günlerine, teknik gezilerden sosyal sorumluluk projelerine tüm etkinliklerimiz.</p>${eventsHtml('Yaklaşan Etkinlikler', up) || section('Yaklaşan Etkinlikler', '<p>Yeni dönem etkinlikleri yakında duyurulacak.</p>')}${activitiesHtml()}${eventsHtml('Geçmiş Etkinlikler', past)}` };
+  }
+  const evSlug = p.match(/^\/etkinlikler\/([a-z0-9-]{1,200})$/)?.[1];
+  if (evSlug) {
+    const e = q('SELECT * FROM events WHERE slug = ?', evSlug)[0];
+    if (!e) return null;
+    const when = trDate(e.date);
+    const desc = clip(e.description, 160) || clip(`${e.title}: ${[when, e.location].filter(Boolean).join(', ')}. Akdeniz Üniversitesi Girişimcilik ve Kariyer Topluluğu etkinliği.`, 160);
+    const others = q(`SELECT title, slug, date, location FROM events WHERE id != ? AND slug IS NOT NULL AND slug != '' ORDER BY date DESC, id DESC LIMIT 4`, e.id);
+    return { ...base, path: p, image: e.image_path ? abs(e.image_path) : DEFAULT_IMAGE,
+      title: `${e.title}${when ? ` (${when})` : ''} | Akdeniz GKT`, description: desc, modified: isoDate(e.updated_at),
+      ld: [...base.ld, breadcrumb([{ name: 'Etkinlikler', path: '/etkinlikler' }, { name: e.title, path: p }]), eventLd(e)].filter(Boolean),
+      body: `<article><h1>${esc(e.title)}</h1><ul>${when ? `<li>Tarih: ${esc(when)}</li>` : ''}${e.location ? `<li>Yer: ${esc(e.location)}</li>` : ''}${e.category ? `<li>Tür: ${esc(e.category)}</li>` : ''}<li>Düzenleyen: ${esc(ORG_NAME)}</li></ul>${String(e.description || '').split(/\n+/).filter(Boolean).map(par => `<p>${esc(par)}</p>`).join('')}</article>${others.length ? section('Diğer etkinlikler', list(others.map(o => `<li><a href="/etkinlikler/${esc(o.slug)}">${esc(o.title)}</a> — ${esc([trDate(o.date), o.location].filter(Boolean).join(' · '))}</li>`))) : ''}<p><a href="/etkinlikler">Tüm etkinlikler</a></p>` };
   }
   if (p === '/departmanlar') {
     return { ...base, path: p, title: 'Departmanlar | Akdeniz GKT',
@@ -258,4 +292,95 @@ export function renderPage(pathname, distPath) {
 export function renderApp(distPath, title = 'Yönetim Paneli | Akdeniz GKT') {
   const html = template(distPath).replace('</head>', () => `    <title>${esc(title)}</title>\n    <meta name="robots" content="noindex, nofollow">\n  </head>`);
   return { status: 200, html };
+}
+
+// ─────────────────────────────────────────────── site haritası
+const maxDate = (...ds) => ds.map(isoDate).filter(Boolean).sort().pop() || null;
+const today = () => new Date().toISOString().slice(0, 10);
+// Gelecek tarihli bir yazı/etkinlik "son değişiklik" sayılmaz
+const notFuture = (d) => (d && d <= today() ? d : null);
+
+export function sitemapXml() {
+  const posts = q("SELECT slug, date, created_at, updated_at FROM blog_posts WHERE slug IS NOT NULL AND slug != '' AND COALESCE(is_published, 1) = 1 ORDER BY date DESC, id DESC");
+  const events = q("SELECT slug, date, created_at, updated_at FROM events WHERE slug IS NOT NULL AND slug != '' ORDER BY date DESC, id DESC");
+  // Blogda updated_at ilk kurulumda hepsine aynı gün yazılmıştı; yayın tarihinden eskiyse yayın tarihi esas alınır
+  const postMod = (x) => notFuture(maxDate(x.date, x.updated_at)) || notFuture(isoDate(x.created_at));
+  const eventMod = (x) => notFuture(maxDate(x.updated_at, x.created_at));
+  const lastPost = posts.map(postMod).filter(Boolean).sort().pop() || null;
+  const lastEvent = events.map(eventMod).filter(Boolean).sort().pop() || null;
+  const urls = [
+    { loc: '/', lastmod: maxDate(lastPost, lastEvent), cf: 'weekly', p: '1.0' },
+    { loc: '/hakkimizda', cf: 'monthly', p: '0.8' },
+    { loc: '/etkinlikler', lastmod: lastEvent, cf: 'weekly', p: '0.9' },
+    { loc: '/departmanlar', cf: 'monthly', p: '0.6' },
+    { loc: '/blog', lastmod: lastPost, cf: 'weekly', p: '0.8' },
+    { loc: '/iletisim', cf: 'yearly', p: '0.6' },
+    ...events.map(x => ({ loc: `/etkinlikler/${x.slug}`, lastmod: eventMod(x), cf: 'monthly', p: '0.7' })),
+    ...posts.map(x => ({ loc: `/blog/${x.slug}`, lastmod: postMod(x), cf: 'monthly', p: '0.7' })),
+  ];
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + urls.map(u => `  <url><loc>${esc(SITE + u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<changefreq>${u.cf}</changefreq><priority>${u.p}</priority></url>`).join('\n')
+    + '\n</urlset>\n';
+}
+
+// ─────────────────────────────────────────────── yapay zeka özeti (llms.txt)
+// Yalnızca sitede/veritabanında yazılı bilgiler kullanılır; tahmin ya da elle yazılmış ve eskiyen rakam yok.
+export function llmsTxt(full = false) {
+  const s = settings();
+  const L = [];
+  const line = (x = '') => L.push(x);
+  const stat = (k) => (s[k] ? String(s[k]).replace(/\+?$/, '+') : null);
+  line(`# ${ORG_NAME} (Akdeniz GKT)`); line();
+  line(`> ${ORG_DESC}`); line();
+  line('## Genel bilgi');
+  line(`- Resmi adı: ${ORG_NAME}`);
+  line('- Kısa adı: GKT, Akdeniz GKT');
+  line('- Kuruluş: 2002');
+  line('- Bağlı olduğu kurum: Akdeniz Üniversitesi (https://www.akdeniz.edu.tr/)');
+  line(`- Adres: ${s.contact_address || 'Akdeniz Üniversitesi, Konyaaltı / Antalya'}`);
+  line(`- Web sitesi: ${SITE}/`);
+  line(`- E-posta: ${s.contact_email || 'info@akdenizgkt.com'}`);
+  for (const [k, label] of [['stat_members', 'Toplam üye'], ['stat_events', 'Düzenlenen etkinlik'], ['stat_partners', 'Kurumsal paydaş'], ['stat_year', 'Deneyim (yıl)']]) {
+    if (stat(k)) line(`- ${label}: ${stat(k)} (sitedeki güncel rakam, ${today()})`);
+  }
+  line();
+  line('## Faaliyet alanları');
+  for (const a of activities()) line(full ? `- **${a.title}**: ${clip(a.description, 400)}` : `- ${a.title}`);
+  line();
+  const up = q(`SELECT * FROM events WHERE ${UPCOMING_WHERE} ORDER BY date ASC`);
+  const past = q(`SELECT * FROM events WHERE ${PAST_WHERE} ORDER BY date DESC, id DESC LIMIT ${full ? 30 : 8}`);
+  const evLine = (e) => `- [${e.title}](${eventUrl(e) || SITE + '/etkinlikler'}) — ${[trDate(e.date), e.location].filter(Boolean).join(', ')}${full && e.description ? `: ${clip(e.description, 300)}` : ''}`;
+  line('## Yaklaşan etkinlikler');
+  if (up.length) up.forEach(e => line(evLine(e))); else line('- Şu an duyurulmuş yaklaşan etkinlik yok; yeni etkinlikler https://akdenizgkt.com/etkinlikler ve Instagram @akdenizgkt hesabında duyurulur.');
+  line();
+  if (past.length) { line('## Geçmiş etkinlikler'); past.forEach(e => line(evLine(e))); line(); }
+  if (full) {
+    line('## Vizyon'); line("Girişimci, akılcı, ilkeli ve sorumlu yaklaşımımızla alışılmışın dışında Türkiye'nin önde gelen öğrenci topluluğu olmak."); line();
+    line('## Misyon'); line('Girişimci ve yenilikçi ruha sahip, toplumsal değerlere bağlı, iyi eğitimli sosyal bireylerin yetişmesine ve her bir üyesinin networkünü, vizyonunu ve entelektüel sermayesini genişletmesine fırsat sağlamak ve öncülük etmek.'); line();
+    line('## Departmanlar');
+    for (const d of DEPARTMENTS) { line(`### ${d.name}`); line(d.desc); if (d.tasks?.length) line(`- Görev alanları: ${d.tasks.join(', ')}`); line(); }
+    const ms = q('SELECT year, title, description FROM milestones ORDER BY sort_order ASC, year ASC');
+    const rows = ms.length ? ms : MILESTONES.map(m => ({ year: m.year, title: m.title, description: m.text }));
+    if (rows.length) { line('## Tarihçe'); rows.forEach(m => line(`- ${m.year}: ${m.title} — ${m.description}`)); line(); }
+    const sp = q('SELECT name FROM sponsors ORDER BY sort_order ASC, id ASC');
+    if (sp.length) { line('## Sponsor ve paydaşlar'); sp.forEach(x => line(`- ${x.name}`)); line(); }
+  }
+  const posts = blogPosts(full ? 50 : 10);
+  if (posts.length) {
+    line('## Blog yazıları');
+    posts.forEach(x => line(`- [${x.title}](${SITE}/blog/${x.slug})${x.date ? ` (${trDate(x.date)})` : ''}${full && x.excerpt ? `: ${clip(x.excerpt, 250)}` : ''}`));
+    line();
+  }
+  const so = socials(s);
+  if (so.length) { line('## Sosyal medya'); so.forEach(u => line(`- ${u}`)); line(); }
+  if (full) {
+    line('## Sıkça sorulan sorular');
+    for (const f of [...HOME_FAQ, ...ABOUT_FAQ]) { line(`S: ${f.q}`); line(`C: ${f.a}`); line(); }
+  }
+  line('## Sayfalar');
+  for (const [h, t] of [['/', 'Anasayfa'], ['/hakkimizda', 'Hakkımızda'], ['/etkinlikler', 'Etkinlikler'], ['/departmanlar', 'Departmanlar'], ['/blog', 'Blog'], ['/iletisim', 'İletişim']]) line(`- [${t}](${SITE}${h === '/' ? '/' : h})`);
+  if (!full) { line(); line(`Ayrıntılı özet: ${SITE}/llms-full.txt`); }
+  line();
+  line(`Son güncelleme: ${today()} (bu dosya site veritabanından otomatik üretilir)`);
+  return L.join('\n') + '\n';
 }

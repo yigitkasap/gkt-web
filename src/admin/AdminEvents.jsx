@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Pencil, Trash2, Loader2, Upload, Image as ImageIcon } from 'lucide-react';
+import { Plus, Pencil, Trash2, Loader2, Upload, Image as ImageIcon, ExternalLink } from 'lucide-react';
 import { api } from './adminApi';
 import { useAuth, useToast, Modal, ConfirmDialog } from './AdminApp';
 import MediaPicker from './MediaPicker';
@@ -105,6 +105,7 @@ export default function AdminEvents() {
                   <td className="px-4 py-3 hidden md:table-cell"><span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full text-xs">{ev.category}</span></td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
+                      {ev.slug && <a href={`/etkinlikler/${ev.slug}`} target="_blank" rel="noopener noreferrer" title="Etkinlik sayfasını aç" aria-label="Etkinlik sayfasını aç" className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 transition"><ExternalLink className="w-4 h-4" /></a>}
                       {canEdit && <button onClick={() => openEdit(ev)} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-500 transition"><Pencil className="w-4 h-4" /></button>}
                       {canEdit && <button onClick={() => setConfirm({ open: true, id: ev.id })} className="p-1.5 hover:bg-red-50 rounded-lg text-red-500 transition"><Trash2 className="w-4 h-4" /></button>}
                     </div>

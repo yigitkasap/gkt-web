@@ -4,7 +4,8 @@ import { Helmet } from "react-helmet-async";
 import { CalendarDays, MapPin, Clock } from "lucide-react";
 import { ACTIVITIES, EVENTS_PAST, getIcon } from "../fallbackData";
 import { EventIllustration } from "../illustrations";
-import { CardSkeleton, UpcomingEmpty, PageHeader, SectionTitle } from "../ortak";
+import { CardSkeleton, UpcomingEmpty, PageHeader, SectionTitle, trTarih, etkinlikAlt } from "../ortak";
+import { Link } from "react-router-dom";
 
 export default function EtkinliklerPage() {
   const [apiActivities, setApiActivities] = useState(null);
@@ -27,7 +28,6 @@ export default function EtkinliklerPage() {
         <title>Etkinlikler | Akdeniz GKT</title>
         <meta name="description" content="Kariyer günleri, teknik geziler, girişimcilik zirveleri ve daha fazlası. GKT etkinlik takvimi." />
         <link rel="canonical" href="https://akdenizgkt.com/etkinlikler" />
-        <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Anasayfa","item":"https://akdenizgkt.com/"},{"@type":"ListItem","position":2,"name":"Etkinlikler","item":"https://akdenizgkt.com/etkinlikler"}]})}</script>
       </Helmet>
       <PageHeader icon={CalendarDays} badge="Etkinlikler" title="Etkinliklerimiz" desc="Ulusal zirvelerden kariyer günlerine, teknik gezilerden sosyal sorumluluk projelerine tüm etkinliklerimiz." />
 
@@ -39,22 +39,22 @@ export default function EtkinliklerPage() {
           <div className="grid md:grid-cols-3 gap-5">
             {apiUpcoming === null && [0, 1, 2].map(i => <CardSkeleton key={i} />)}
             {apiUpcoming?.length === 0 && <UpcomingEmpty />}
-            {upcomingEvents.map((ev, i) => (
-              <div key={ev.id || ev.title || i} className="bg-white rounded-2xl border border-gray-100 overflow-hidden hover:border-red-200 hover:shadow-xl hover:shadow-red-500/5 transition-all anim-fade" style={{ animationDelay: `${i * 100}ms` }}>
+            {upcomingEvents.map((ev, i) => { const Kart = ev.slug ? Link : "div"; return (
+              <Kart {...(ev.slug ? { to: `/etkinlikler/${ev.slug}` } : {})} key={ev.id || ev.title || i} className="block no-underline bg-white rounded-2xl border border-gray-100 overflow-hidden hover:border-red-200 hover:shadow-xl hover:shadow-red-500/5 transition-all anim-fade" style={{ animationDelay: `${i * 100}ms` }}>
                 <div className={`h-44 bg-gradient-to-br ${ev.color || 'from-red-500 to-rose-600'} flex items-center justify-center relative overflow-hidden`}>
-                  {ev.image_path ? <img src={ev.image_path} alt={ev.title} loading="lazy" className="w-full h-full object-cover" /> : <EventIllustration category={ev.cat || ev.category} title={ev.title} />}
+                  {ev.image_path ? <img src={ev.image_path} alt={etkinlikAlt(ev)} loading="lazy" className="w-full h-full object-cover" /> : <EventIllustration category={ev.cat || ev.category} title={ev.title} />}
                   <div className="absolute bottom-3 left-4"><span className="px-2 py-0.5 bg-white/25 rounded-full text-[10px] font-display font-bold text-white">{ev.cat || ev.category}</span></div>
                 </div>
                 <div className="p-5">
                   <h3 className="font-display font-bold text-slate-900 text-sm">{ev.title}</h3>
                   <p className="text-xs text-slate-400 mt-1.5 line-clamp-2">{ev.desc || ev.description}</p>
                   <div className="flex items-center gap-3 mt-3 text-xs text-slate-400">
-                    <span className="flex items-center gap-1"><CalendarDays className="w-3 h-3" /> {ev.date}</span>
+                    <span className="flex items-center gap-1"><CalendarDays className="w-3 h-3" /> {trTarih(ev.date)}</span>
                     {(ev.loc || ev.location) && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {ev.loc || ev.location}</span>}
                   </div>
                 </div>
-              </div>
-            ))}
+              </Kart>
+            ); })}
           </div>
         </div>
       </section>
@@ -97,18 +97,18 @@ export default function EtkinliklerPage() {
         <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-16">
           <SectionTitle badge="Arşiv" title="Geçmiş Etkinlikler" align="left" />
           <div className="space-y-4">
-            {pastEvents.map((ev, i) => (
-              <div key={ev.id || ev.title || i} className="flex items-start gap-5 p-5 rounded-2xl border border-gray-100 bg-white hover:border-red-200 hover:shadow-md transition-all anim-fade" style={{ animationDelay: `${i * 80}ms` }}>
+            {pastEvents.map((ev, i) => { const Kart = ev.slug ? Link : "div"; return (
+              <Kart {...(ev.slug ? { to: `/etkinlikler/${ev.slug}` } : {})} key={ev.id || ev.title || i} className="no-underline flex items-start gap-5 p-5 rounded-2xl border border-gray-100 bg-white hover:border-red-200 hover:shadow-md transition-all anim-fade" style={{ animationDelay: `${i * 80}ms` }}>
                 <div className={`shrink-0 w-14 h-14 rounded-xl bg-gradient-to-br ${ev.color || 'from-slate-100 to-slate-200'} flex items-center justify-center overflow-hidden`}>
-                  {ev.image_path ? <img src={ev.image_path} alt={ev.title} loading="lazy" className="w-full h-full object-cover" /> : <Clock className="w-5 h-5 text-white/60" />}
+                  {ev.image_path ? <img src={ev.image_path} alt={etkinlikAlt(ev)} loading="lazy" className="w-full h-full object-cover" /> : <Clock className="w-5 h-5 text-white/60" />}
                 </div>
                 <div className="flex-1">
-                  <span className="text-xs text-slate-400">{ev.date}</span>
+                  <span className="text-xs text-slate-400">{trTarih(ev.date)}{(ev.location || ev.loc) ? ` · ${ev.location || ev.loc}` : ""}</span>
                   <h4 className="font-display font-bold text-slate-900 text-sm mt-0.5">{ev.title}</h4>
                   <p className="text-xs text-slate-400 mt-1 line-clamp-1">{ev.desc || ev.description}</p>
                 </div>
-              </div>
-            ))}
+              </Kart>
+            ); })}
           </div>
         </div>
       </section>

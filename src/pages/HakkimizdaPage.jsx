@@ -121,8 +121,6 @@ export default function HakkimizdaPage({ navigate }) {
         <title>Hakkımızda | Akdeniz GKT</title>
         <meta name="description" content="Akdeniz Üniversitesi GKT'nin vizyonu, misyonu, yönetim kurulu ve 2002'den bugüne tarihçesi." />
         <link rel="canonical" href="https://akdenizgkt.com/hakkimizda" />
-        <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Anasayfa","item":"https://akdenizgkt.com/"},{"@type":"ListItem","position":2,"name":"Hakkımızda","item":"https://akdenizgkt.com/hakkimizda"}]})}</script>
-        <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"GKT kaç yıldır faaliyet gösteriyor?","acceptedAnswer":{"@type":"Answer","text":"2002 yılında kurulmuştur, 24 yılı aşkın deneyime sahiptir."}},{"@type":"Question","name":"GKT'nin vizyonu nedir?","acceptedAnswer":{"@type":"Answer","text":"Girişimci, akılcı, ilkeli ve sorumlu yaklaşımla Türkiye'nin önde gelen öğrenci topluluğu olmak."}},{"@type":"Question","name":"GKT'de hangi becerileri kazanabilirim?","acceptedAnswer":{"@type":"Answer","text":"Takım çalışması, proje yönetimi, liderlik, etkinlik organizasyonu, kurumsal iletişim, dijital pazarlama, grafik tasarım ve networking becerileri."}}]})}</script>
       </Helmet>
       <PageHeader icon={Users} badge="Hakkımızda" title="Biz Kimiz?" desc="2002 yılından bu yana Akdeniz Üniversitesi öğrencilerine hem akademik hem de iş yaşamlarına destek olmak, girişimcilik kültürünü yaymak ve sosyal sorumluluk alanında duyarlı bireyler yetiştirmek amacıyla faaliyet yürütüyoruz." />
 

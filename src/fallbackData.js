@@ -117,7 +117,7 @@ export const HOME_FAQ = [
   { q: "GKT nedir?", a: "Akdeniz Üniversitesi Girişimcilik ve Kariyer Topluluğu, 2002 yılında kurulmuş, öğrencilere kariyer rehberliği sunan bir öğrenci topluluğudur. Kariyer günleri, girişimcilik zirveleri, teknik geziler ve sosyal sorumluluk projeleri düzenler." },
   { q: "GKT'ye nasıl üye olunur?", a: "Her dönem başında üye başvuru formu açılır. akdenizgkt.com adresinden veya Instagram @akdenizgkt hesabından duyurular takip edilebilir. Başvuru formu doldurulduktan sonra mülakat süreciyle üye alımı gerçekleşir." },
   { q: "GKT'nin departmanları nelerdir?", a: "Dört ana departman vardır: Medya ve IT (dijital iletişim, tasarım), Etkinlik ve Organizasyon (zirve, konferans planlama), Kurumsal İlişkiler (sponsorluk, paydaş yönetimi) ve Üye İlişkileri (üye adaptasyonu, sosyal etkinlikler)." },
-  { q: "Ulusal Girişimcilik Zirvesi nedir?", a: "Her yıl düzenlenen, Türkiye'nin en büyük öğrenci girişimcilik etkinliğidir. 2025'teki 17. Zirve'ye 3.000'den fazla katılımcı ve 40'tan fazla konuşmacı katılmıştır." },
+  { q: "Ulusal Girişimcilik Zirvesi nedir?", a: "Her yıl düzenlenen, Türkiye'nin en büyük öğrenci girişimcilik etkinliğidir. 17. Zirve'ye 3.000'den fazla katılımcı ve 40'tan fazla konuşmacı katılmıştır." },
   { q: "GKT etkinliklerine katılmak için üye olmak gerekir mi?", a: "Çoğu etkinlik tüm Akdeniz Üniversitesi öğrencilerine açıktır. Ancak bazı özel workshop'lar ve iç etkinlikler sadece üyelere özeldir." },
   { q: "GKT ile nasıl iletişime geçebilirim?", a: "Web sitemizdeki iletişim formu, info@akdenizgkt.com e-posta adresi veya sosyal medya hesaplarımız üzerinden bize ulaşabilirsiniz." },
 ];

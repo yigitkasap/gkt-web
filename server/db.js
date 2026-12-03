@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { eventSlugBase, uniqueSlug } from './lib/slug.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'database.sqlite');
@@ -407,6 +408,15 @@ try { db.exec('ALTER TABLE users ADD COLUMN department TEXT'); } catch {}
 
 // Migration: add image_path column to events if not exists
 try { db.exec("ALTER TABLE events ADD COLUMN image_path TEXT DEFAULT ''"); } catch {}
+
+// Migration (Aralık 2026, Faz 3): her etkinliğin kendi sayfası (/etkinlikler/<slug>) ve site haritası için son değişiklik tarihi
+try { db.exec("ALTER TABLE events ADD COLUMN slug TEXT"); } catch {}
+try { db.exec("ALTER TABLE events ADD COLUMN updated_at TEXT"); } catch {}
+try {
+  for (const e of db.prepare("SELECT id, title, date FROM events WHERE slug IS NULL OR slug = '' ORDER BY id").all()) {
+    db.prepare('UPDATE events SET slug = ? WHERE id = ?').run(uniqueSlug(db, 'events', eventSlugBase(e.title, e.date), e.id), e.id);
+  }
+} catch (e) { console.error('[db] etkinlik adresleri üretilemedi:', e.message); }
 
 // Migration: add image_path column to raffles if not exists (for existing installs)
 try { db.exec("ALTER TABLE raffles ADD COLUMN image_path TEXT DEFAULT ''"); } catch {}

@@ -110,6 +110,28 @@ Hedef: telefonda sayfa başı < 500 KB, LCP < 1,2 sn.
 - Blog ve etkinliklere kendi paylaşım görseli; görsel alt metinlerine tarih/yer; standart olmayan `ai-content-declaration` meta'sını kaldır.
 - Google Search Console ve Bing Webmaster Tools'a site ve sitemap kaydı (hesap sizde olmalı).
 
+### Faz 3 durumu (3 Aralık 2026, dal `faz3-seo`, `faz2-performans` üstüne)
+
+- **Etkinlik sayfaları**: `/etkinlikler/<ad-yıl>` (ör. `18-ulusal-girisimcilik-zirvesi-2026`). `events.slug` + `updated_at` sütunları;
+  mevcut etkinliklere açılışta adres verilir, adres bir kez verilir (başlık değişse de linkler kırılmaz). API `GET /api/events/slug/:slug`.
+  Kartlar (ana sayfa, etkinlikler) sayfaya bağlı; panelde her etkinliğin yanında "sayfayı aç" bağlantısı. JS'siz özet + tam Event şeması,
+  etkinliğin görseli paylaşım görseli; bilinmeyen adres 404.
+- **Yapılandırılmış veri tek kaynak**: JSON-LD artık yalnızca sunucuda (`server/seo.js`) üretilir ve `data-rh` taşımaz; React'teki
+  eski/eksik şemalar kaldırıldı (önceden React açılınca sunucunun zengin şemasını kendi eksik şemasıyla değiştiriyordu).
+- **Kurum kimliği**: `EducationalOrganization`, `contactPoint` (e-posta + panelden telefon), `areaServed` (Antalya, Türkiye), `knowsAbout`,
+  logo `ImageObject`, `sameAs` (panelden, `?locale=` gibi ekler temizlenir). Hakkımızda'ya `AboutPage`, Etkinlikler'e `ItemList`.
+- **Site haritası**: etkinlik sayfaları eklendi; `lastmod` gerçek tarihten (blogda yayın tarihi/güncelleme, etkinlikte son düzenleme;
+  ana sayfa/blog/etkinlikler listesi en son içerikten).
+- **llms.txt / llms-full.txt** veritabanından üretilir (rakamlar paneldeki ayarlardan, etkinlikler, tarihçe, sponsorlar, blog, SSS);
+  elle yazılmış eskimiş bilgiler ("18. Zirve planlanıyor", "6000+ üye") gitti. `public/llms*.txt` depodan silindi.
+- `<noscript>` "JavaScript gerekli" uyarısı ve `ai-content-declaration` meta'sı kaldırıldı; tarihler sitede "4 Mart 2026" biçiminde;
+  etkinlik görsellerinin alt metninde ad + tarih + yer.
+- SSS'deki "2025'teki 17. Zirve" ifadesinden yıl çıkarıldı (tarihçede 2024 yazıyor — doğru yıl teyit edilince düzeltilecek).
+- **Yayın notu**: statik kökte (`akdenizg/public`) eski `llms.txt` ve `llms-full.txt` varsa LiteSpeed onları sunar → yayından sonra
+  sunucudan bu iki dosya silinmeli (yalnızca bu iki dosya).
+- **Kalan / sizde**: Search Console + Bing kaydı ve sitemap gönderimi; SSS'yi 10–12 soruya çıkarmak için gerçek bilgiler (üyelik süreci,
+  dönemler, ücret vb.); tarihçedeki 2026 satırı ("18. Zirve hazırlıkları") panelden güncellenmeli; K3 (Zirve sayfası).
+
 ## Faz 4 — GEO: yapay zeka aramalarında kaynak olmak (sürekli)
 
 Yapay zeka cevapları açık, tarihli, kaynaklı ve kendi URL'si olan sayfaları alıntılar. Önerilen sayfalar:

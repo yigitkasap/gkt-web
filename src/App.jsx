@@ -7,7 +7,7 @@ import { Helmet } from "react-helmet-async";
 import { Menu, X, ArrowRight, ChevronRight, TrendingUp, Award, Users, CalendarDays, MapPin, Mail, ArrowUpRight, Instagram, Youtube, Linkedin, Facebook, Building2 } from "lucide-react";
 import { NAV, PATHS, STATS, ACTIVITIES, BLOG_POSTS, SPONSORS, HOME_FAQ, getIcon } from "./fallbackData";
 import { EventIllustration, BlogIllustration } from "./illustrations";
-import { CardSkeleton, UpcomingEmpty, SectionTitle, FAQSection, NotFoundPage } from "./ortak";
+import { CardSkeleton, UpcomingEmpty, SectionTitle, FAQSection, NotFoundPage, trTarih, etkinlikAlt } from "./ortak";
 const AdminApp = lazy(() => import("./admin/AdminApp"));
 const SuperLogin = lazy(() => import("./admin/SuperLogin"));
 const KatilPage = lazy(() => import("./KatilPage"));
@@ -15,6 +15,7 @@ const BlogDetailPage = lazy(() => import('./BlogDetailPage'));
 const ClubCardPage = lazy(() => import('./ClubCardPage'));
 const HakkimizdaPage = lazy(() => import("./pages/HakkimizdaPage"));
 const EtkinliklerPage = lazy(() => import("./pages/EtkinliklerPage"));
+const EtkinlikDetayPage = lazy(() => import("./pages/EtkinlikDetayPage"));
 const DepartmanlarPage = lazy(() => import("./pages/DepartmanlarPage"));
 const BlogPage = lazy(() => import("./pages/BlogPage"));
 const IletisimPage = lazy(() => import("./pages/IletisimPage"));
@@ -105,7 +106,7 @@ function MainLayout() {
   const mainRef = useRef(null);
 
   const pathToId = Object.fromEntries(Object.entries(PATHS).map(([k, v]) => [v, k]));
-  const activePage = pathToId[location.pathname] || "home";
+  const activePage = pathToId[location.pathname] || pathToId["/" + location.pathname.split("/")[1]] || "home";
 
   // Raffle page visibility is driven by an admin toggle in the settings table;
   // it is absent from the nav (and unreachable) when the toggle is 'false'.
@@ -193,6 +194,7 @@ function MainLayout() {
           <Route path="/" element={<HomePage navigate={navigate} />} />
           <Route path="/hakkimizda" element={<HakkimizdaPage navigate={navigate} />} />
           <Route path="/etkinlikler" element={<EtkinliklerPage />} />
+          <Route path="/etkinlikler/:slug" element={<EtkinlikDetayPage />} />
           <Route path="/departmanlar" element={<DepartmanlarPage />} />
           <Route path="/blog" element={<BlogPage />} />
           <Route path="/blog/:slug" element={<Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" /></div>}><BlogDetailPage /></Suspense>} />
@@ -308,13 +310,10 @@ function HomePage({ navigate }) {
         <link rel="canonical" href="https://akdenizgkt.com/" />
         <meta property="og:title" content="Akdeniz Üniversitesi Girişimcilik ve Kariyer Topluluğu" />
         <meta property="og:description" content="2002'den bu yana öğrencilerin kariyer yolculuğuna rehberlik ediyoruz." />
-        <meta property="og:image" content="https://akdenizgkt.com/assets/logo_gkt.png" />
+        <meta property="og:image" content="https://akdenizgkt.com/assets/og/gkt-og.jpg" />
         <meta property="og:url" content="https://akdenizgkt.com/" />
         <meta property="og:site_name" content="Akdeniz GKT" />
         <meta name="twitter:card" content="summary_large_image" />
-        <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@type":"Organization","name":"Akdeniz Üniversitesi Girişimcilik ve Kariyer Topluluğu","alternateName":"Akdeniz GKT","url":"https://akdenizgkt.com","logo":"https://akdenizgkt.com/assets/logo_gkt.png","foundingDate":"2002","address":{"@type":"PostalAddress","addressLocality":"Antalya","addressCountry":"TR"},"sameAs":["https://www.instagram.com/akdenizgkt/","https://www.youtube.com/channel/UCBYzke_LtR9SBacQFjRo7ag","https://www.linkedin.com/company/akdeniz-%C3%BCniversitesi-giri%C5%9Fimcilik-ve-kariyer-toplulu%C4%9Fu/","https://x.com/AkdenizGKT","https://www.facebook.com/akdenizgkt/","https://www.tiktok.com/@gktmedya"]})}</script>
-        <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"GKT nedir?","acceptedAnswer":{"@type":"Answer","text":"Akdeniz Üniversitesi Girişimcilik ve Kariyer Topluluğu, 2002 yılında kurulmuş, öğrencilere kariyer rehberliği sunan bir öğrenci topluluğudur. Kariyer günleri, girişimcilik zirveleri, teknik geziler ve sosyal sorumluluk projeleri düzenler."}},{"@type":"Question","name":"GKT'ye nasıl üye olunur?","acceptedAnswer":{"@type":"Answer","text":"Her dönem başında üye başvuru formu açılır. akdenizgkt.com adresinden veya Instagram @akdenizgkt hesabından duyurular takip edilebilir. Başvuru formu doldurulduktan sonra mülakat süreciyle üye alımı gerçekleşir."}},{"@type":"Question","name":"GKT'nin departmanları nelerdir?","acceptedAnswer":{"@type":"Answer","text":"Dört ana departman vardır: Medya ve IT, Etkinlik ve Organizasyon, Kurumsal İlişkiler ve Üye İlişkileri."}},{"@type":"Question","name":"Ulusal Girişimcilik Zirvesi nedir?","acceptedAnswer":{"@type":"Answer","text":"Her yıl düzenlenen, Türkiye'nin en büyük öğrenci girişimcilik etkinliğidir."}},{"@type":"Question","name":"GKT etkinliklerine katılmak için üye olmak gerekir mi?","acceptedAnswer":{"@type":"Answer","text":"Çoğu etkinlik tüm Akdeniz Üniversitesi öğrencilerine açıktır. Bazı özel workshop'lar sadece üyelere özeldir."}},{"@type":"Question","name":"GKT ile nasıl iletişime geçebilirim?","acceptedAnswer":{"@type":"Answer","text":"Web sitemizdeki iletişim formu, info@akdenizgkt.com e-posta adresi veya sosyal medya hesaplarımız üzerinden bize ulaşabilirsiniz."}}]})}</script>
-        <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@type":"WebPage","speakable":{"@type":"SpeakableSpecification","cssSelector":[".hero-description",".faq-answer"]}})}</script>
       </Helmet>
 
       {/* HERO */}
@@ -447,11 +446,11 @@ function HomePage({ navigate }) {
           <div className="grid md:grid-cols-3 gap-5">
             {apiUpcoming === null && [0, 1, 2].map(i => <CardSkeleton key={i} />)}
             {apiUpcoming?.length === 0 && <UpcomingEmpty />}
-            {(apiUpcoming || []).map((ev, i) => (
-              <div key={ev.id || ev.title || i} className="bg-white rounded-2xl border border-gray-100 overflow-hidden hover:border-red-200 hover:shadow-xl hover:shadow-red-500/5 transition-all anim-fade" style={{ animationDelay: `${i * 100}ms` }}>
+            {(apiUpcoming || []).map((ev, i) => { const Kart = ev.slug ? Link : "div"; return (
+              <Kart {...(ev.slug ? { to: `/etkinlikler/${ev.slug}` } : {})} key={ev.id || ev.title || i} className="block no-underline bg-white rounded-2xl border border-gray-100 overflow-hidden hover:border-red-200 hover:shadow-xl hover:shadow-red-500/5 transition-all anim-fade" style={{ animationDelay: `${i * 100}ms` }}>
                 <div className={`h-44 bg-gradient-to-br ${ev.color || 'from-red-500 to-rose-600'} flex items-center justify-center relative overflow-hidden`}>
                   {ev.image_path ? (
-                    <img src={ev.image_path} alt={ev.title} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+                    <img src={ev.image_path} alt={etkinlikAlt(ev)} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
                   ) : (
                     <EventIllustration category={ev.cat || ev.category} title={ev.title} />
                   )}
@@ -463,12 +462,12 @@ function HomePage({ navigate }) {
                   <h3 className="font-display font-bold text-slate-900 text-base">{ev.title}</h3>
                   <p className="text-xs text-slate-400 mt-1.5 line-clamp-2">{ev.desc || ev.description}</p>
                   <div className="flex items-center gap-3 mt-3 text-xs text-slate-400 flex-wrap">
-                    <span className="flex items-center gap-1"><CalendarDays className="w-3 h-3" /> {ev.date}</span>
+                    <span className="flex items-center gap-1"><CalendarDays className="w-3 h-3" /> {trTarih(ev.date)}</span>
                     {(ev.loc || ev.location) && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {ev.loc || ev.location}</span>}
                   </div>
                 </div>
-              </div>
-            ))}
+              </Kart>
+            ); })}
           </div>
           <div className="text-center mt-10">
             <button onClick={() => navigate("etkinlikler")} className="inline-flex items-center gap-2 px-6 py-2.5 border-2 border-red-200 text-red-500 hover:bg-red-50 text-sm font-display font-semibold rounded-xl transition-all">
@@ -495,7 +494,7 @@ function HomePage({ navigate }) {
                 <div className="p-5 flex flex-col flex-1">
                   <div className="flex items-center gap-2 mb-2">
                     <span className="px-2 py-0.5 bg-red-100 text-red-600 rounded-full text-[10px] font-display font-bold">{p.cat || p.category}</span>
-                    <span className="text-[10px] text-slate-400">{p.date}</span>
+                    <span className="text-[10px] text-slate-400">{trTarih(p.date)}</span>
                   </div>
                   <h3 className="font-display font-bold text-slate-900 text-sm leading-snug">{p.title}</h3>
                   <p className="text-xs text-slate-400 mt-1.5 line-clamp-2 flex-1">{p.excerpt}</p>

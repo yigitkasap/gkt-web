@@ -2,18 +2,12 @@ import { Router } from 'express';
 import db from '../db.js';
 import { requireAuth, requireAdmin, optionalAuth } from '../auth.js';
 import { sanitizeRichHtml, validateAssetPath } from '../validate.js';
+import { slugify, uniqueSlug as uniqueSlugIn } from '../lib/slug.js';
 
 const router = Router();
 
-const slugify = (text) => text.toLowerCase().replace(/ş/g,'s').replace(/ç/g,'c').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ö/g,'o').replace(/ı/g,'i').replace(/İ/g,'i').replace(/[^a-z0-9\s-]/g,'').replace(/\s+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
-
-/** Aynı başlıktan iki yazı aynı adrese düşmesin: gerekirse -2, -3 … eklenir. */
-function uniqueSlug(base, exceptId = 0) {
-  const root = base || 'yazi';
-  let slug = root, n = 2;
-  while (db.prepare('SELECT id FROM blog_posts WHERE slug = ? AND id != ?').get(slug, exceptId)) slug = `${root}-${n++}`;
-  return slug;
-}
+// Aynı başlıktan iki yazı aynı adrese düşmesin: gerekirse -2, -3 … eklenir.
+const uniqueSlug = (base, exceptId = 0) => uniqueSlugIn(db, 'blog_posts', base || 'yazi', exceptId);
 
 /* Yetki (Aralık 2026, K1):
    - Koordinatör ve admin: yazı yayınlar, her yazıyı düzenler. Silme yalnızca admin.
