@@ -55,6 +55,21 @@ Sorunların çoğu "açık kapı" değil, sertleştirme ve fırsat. Tek acil mad
 - Geliştirme araçları: Vite güncellemesi (npm audit). `sql.js` 1.17 denenip bellek düzeltmesiyle birlikte ölçülsün.
 - Uzun vadeli: panel oturumu `localStorage` yerine `HttpOnly` çerez (büyük iş, düşük risk; K4).
 
+### Faz 1 durumu (3 Aralık 2026, dal `faz1-sertlestirme`)
+Yapıldı ve test edildi:
+- Blog HTML: sunucuda `sanitize-html` izin listesi, editöre yüklerken DOMPurify. **Canlıda bir kez Run NPM Install gerekir.**
+- Giriş: yalnızca başarısız denemeler sayılır (IP başına 20, hesap başına 8 / 15 dk), başarılı giriş sayacı sıfırlar,
+  olmayan kullanıcıda da bcrypt çalışır. Genel giriş sınırı 5 → 15/dk. Kurtarma girişinde yeni şifre en az 10 karakter.
+- Çıkış kalıcı: token özeti süresi dolana kadar `revoked_tokens` tablosunda (sunucu yeniden başlasa da geçersiz).
+- Hediye kurası salon kodu: kura + IP başına 15 dk'da 30 yanlış kod.
+- Küçükler: medya listesinde disk yolu yok; içerik alanlarına uzunluk/tür sınırı; bozuk JSON 400; sosyal bağlantı ve
+  LinkedIn https zorunlu; `seo.js` `$` düzeltmesi; departman adı tek yazım; paneldeki son "çekiliş" metinleri.
+- `www` → alan adı ve sondaki `/` için 301; `Permissions-Policy` başlığı.
+- `http` → `https`: kod hazır ama **varsayılan kapalı** (`FORCE_HTTPS=1`). Önce canlıda `/api/saglik` ölçülecek
+  (LiteSpeed https isteğinde `X-Forwarded-Proto` doğru mu, gerçek IP görünüyor mu); doğruysa cPanel'de değişken eklenir.
+- Vite 5 → 7 (geliştirme araçlarındaki açıklar kapandı, `npm audit` 0).
+Kalan: `sql.js` 1.17 denemesi (bellek düzeltmesiyle birlikte ölçülmeli), K4 iptal.
+
 ## Faz 2 — Performans (≈1 gün)
 
 | İş | Kazanç (ölçülen/tahmini) |

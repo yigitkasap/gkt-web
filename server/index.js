@@ -68,8 +68,9 @@ app.use((req, res, next) => {
 });
 
 // Kurallı adres (SEO): www → alan adı, http → https. Yalnızca canlıda ve sayfa isteklerinde (GET/HEAD, /api dışı).
-// http → https yalnızca vekil sunucu X-Forwarded-Proto: http gönderirse uygulanır; başlık yoksa hiçbir şey yapılmaz
-// (yönlendirme döngüsü riski olmasın). Tarayıcılar ayrıca HSTS ile ilk ziyaretten sonra https'e kendileri geçer.
+// http → https yalnızca FORCE_HTTPS=1 ortam değişkeniyle ve vekil sunucu X-Forwarded-Proto: http gönderirse uygulanır.
+// Varsayılan kapalı: LiteSpeed https isteklerinde de "http" gönderiyorsa yönlendirme döngüsü olur. Önce /api/saglik ile
+// canlıda ölç (http ve https adresinden), doğruysa cPanel'de FORCE_HTTPS=1 ekle. Tarayıcılar HSTS ile zaten https'e geçer.
 const CANONICAL_HOST = 'akdenizgkt.com';
 if (isProd) {
   app.use((req, res, next) => {
@@ -77,7 +78,7 @@ if (isProd) {
     const host = String(req.headers.host || '').toLowerCase();
     const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
     const wrongHost = host === 'www.' + CANONICAL_HOST;
-    const plainHttp = proto === 'http' && (host === CANONICAL_HOST || wrongHost);
+    const plainHttp = process.env.FORCE_HTTPS === '1' && proto === 'http' && (host === CANONICAL_HOST || wrongHost);
     if (wrongHost || plainHttp) return res.redirect(301, `https://${CANONICAL_HOST}${req.originalUrl}`);
     next();
   });
@@ -177,6 +178,22 @@ const upload = multer({
 });
 
 // ═══════ API ROUTES ═══════
+// Sağlık ve vekil ölçümü: canlıda isteğin protokolü ve istemci IP'sinin vekilin arkasından doğru görünüp görünmediği.
+// Kişisel veri dönmez (IP'nin kendisi yok, yalnızca evet/hayır).
+app.get('/api/saglik', (req, res) => {
+  const sock = String(req.socket?.remoteAddress || '');
+  const loop = (a) => /^(::1|127\.|::ffff:127\.)/.test(a);
+  res.json({
+    ok: true,
+    protokol: req.protocol,
+    forwarded_proto: req.headers['x-forwarded-proto'] || null,
+    forwarded_for_var: !!req.headers['x-forwarded-for'],
+    ip_vekilden: req.ip !== sock,
+    ip_yerel: loop(String(req.ip || '')),
+    https_yonlendirme: process.env.FORCE_HTTPS === '1',
+  });
+});
+
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/super-login', authLimiter);
 app.use('/api/auth', authRoutes);
