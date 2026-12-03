@@ -12,10 +12,14 @@ const FONT_BODY = { fontFamily: "'DM Sans', system-ui, sans-serif" };
 const DISPLAY = "font-['Plus_Jakarta_Sans',system-ui,sans-serif]";
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2";
 const INPUT = "w-full min-h-[48px] px-4 rounded-xl border bg-white text-base text-slate-900 placeholder:text-slate-400 outline-none transition focus:ring-2 focus:ring-red-500/20";
-const DONE_KEY = (t) => `gkt-hediye-katildi-${t}`;
+// Oturum başına "katıldım" işareti (1. oturum eski anahtarla aynı) ve çok oturumlu kurada form bilgileri bu telefonda
+const DONE_KEY = (t, o = 1) => o > 1 ? `gkt-hediye-katildi-${t}-${o}` : `gkt-hediye-katildi-${t}`;
+const PROFILE_KEY = (t) => `gkt-hediye-bilgi-${t}`;
 
-const readDone = (t) => { try { return localStorage.getItem(DONE_KEY(t)); } catch { return null; } };
-const writeDone = (t, name) => { try { localStorage.setItem(DONE_KEY(t), name); } catch { /* gizli sekme vb. */ } };
+const readDone = (t, o) => { try { return localStorage.getItem(DONE_KEY(t, o)); } catch { return null; } };
+const writeDone = (t, o, name) => { try { localStorage.setItem(DONE_KEY(t, o), name); } catch { /* gizli sekme vb. */ } };
+const readProfile = (t) => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY(t)) || 'null'); } catch { return null; } };
+const writeProfile = (t, p) => { try { localStorage.setItem(PROFILE_KEY(t), JSON.stringify(p)); } catch { /* yoksay */ } };
 
 function Shell({ children }) {
   return (
@@ -61,7 +65,8 @@ function Field({ id, label, hint, error, children }) {
 
 export default function KatilPage() {
   const { token } = useParams();
-  const [info, setInfo] = useState(null);          // { title, prize, open }
+  const [info, setInfo] = useState(null);          // { title, prize, open, oturum, oturum_sayisi }
+  const [yoklama, setYoklama] = useState(null);    // { katildigi, oturum_sayisi, kurada } — gönderimden sonra
   const [state, setState] = useState("loading");   // loading | form | closed | notfound | error | done | already
   const [form, setForm] = useState({ room_code: "", full_name: "", student_no: "", department: "", kvkk_ok: false, publish_ok: false });
   const [errors, setErrors] = useState({});
@@ -79,8 +84,10 @@ export default function KatilPage() {
         if (status === 404) return setState("notfound");
         if (!ok || !body) return setState("error");
         setInfo(body);
-        const prev = readDone(token);
+        const prev = readDone(token, body.oturum || 1);
         if (prev) { setDoneName(prev); return setState("already"); }
+        const prof = (body.oturum_sayisi || 1) > 1 ? readProfile(token) : null;
+        if (prof) setForm(f => ({ ...f, ...prof, room_code: "", kvkk_ok: true }));
         setState(body.open ? "form" : "closed");
       })
       .catch(() => alive && setState("error"));
@@ -118,8 +125,11 @@ export default function KatilPage() {
       });
       const body = await r.json().catch(() => ({}));
       const first = form.full_name.trim().split(/\s+/)[0];
-      if (r.status === 201) { writeDone(token, first); setDoneName(first); return setState("done"); }
-      if (r.status === 409 && body.already) { writeDone(token, first); setDoneName(first); return setState("already"); }
+      const o = body.oturum || info?.oturum || 1;
+      if (body.oturum_sayisi) setYoklama({ katildigi: body.katildigi, oturum_sayisi: body.oturum_sayisi, kurada: body.kurada });
+      const remember = () => { if ((info?.oturum_sayisi || 1) > 1) writeProfile(token, { full_name: form.full_name.trim(), student_no: form.student_no.replace(/\s/g, ""), department: form.department.trim(), publish_ok: form.publish_ok }); };
+      if (r.status === 201) { writeDone(token, o, first); remember(); setDoneName(first); return setState("done"); }
+      if (r.status === 409 && body.already) { writeDone(token, o, first); remember(); setDoneName(first); return setState("already"); }
       if (r.status === 409) return setState("closed");
       if (body.field) { const fe = { [body.field]: body.error }; setErrors(fe); return focusFirst(fe); }
       setErrors({ form: body.error || "Bir sorun oluştu. Tekrar dene." });
@@ -140,7 +150,28 @@ export default function KatilPage() {
   if (state === "notfound") return <Shell>{head}<StatusCard icon={AlertCircle} title="Hediye kurası bulunamadı">Bağlantı eksik ya da hatalı olabilir. Salondaki QR kodu yeniden okut.</StatusCard></Shell>;
   if (state === "error") return <Shell>{head}<StatusCard icon={AlertCircle} title="Şu an açılamadı">Bağlantında ya da sunucuda bir sorun var. Birkaç saniye sonra sayfayı yenile.
     <button onClick={() => window.location.reload()} className={`mt-5 w-full min-h-[48px] rounded-xl bg-red-600 hover:bg-red-700 text-white ${DISPLAY} font-semibold ${FOCUS}`}>Sayfayı yenile</button></StatusCard></Shell>;
-  if (state === "closed") return <Shell>{head}<StatusCard icon={Lock} title="Katılım şu an kapalı">{info?.title ? <><strong className="text-slate-900">{info.title}</strong> için katılım şu an kapalı. </> : null}Kura etkinlikte, katılımcılar arasında yapılır.</StatusCard></Shell>;
+  const multi = (info?.oturum_sayisi || 1) > 1;
+  if (state === "closed") return <Shell>{head}<StatusCard icon={Lock} title={multi ? "Yoklama şu an kapalı" : "Katılım şu an kapalı"}>{info?.title ? <><strong className="text-slate-900">{info.title}</strong> için {multi ? "yoklama" : "katılım"} şu an kapalı. </> : null}{multi ? "Yoklama her oturumun sonunda açılır; o zaman QR'ı yeniden okut." : "Kura etkinlikte, katılımcılar arasında yapılır."}</StatusCard></Shell>;
+  if ((state === "done" || state === "already") && multi) {
+    const n = yoklama?.oturum_sayisi || info.oturum_sayisi;
+    const k = yoklama?.katildigi;
+    const kurada = yoklama ? yoklama.kurada : null;
+    const kalan = k != null ? n - k : null;
+    return (
+      <Shell>{head}
+        <StatusCard icon={kurada ? PartyPopper : CheckCircle2} tone="green" title={state === "done" ? `${info.oturum}. oturum yoklaman alındı${doneName ? `, ${doneName}` : ""}!` : `${info.oturum}. oturum yoklamanı zaten verdin`}>
+          {k != null && <p className="mb-3"><strong className="text-slate-900">{k} / {n}</strong> oturumda yoklaman var.</p>}
+          {kurada === true && <p>Bütün oturumlara katıldın, <strong className="text-slate-900">kuradasın</strong>. Bol şans! Kazananlar etkinlikte, salondaki ekranda açıklanacak.</p>}
+          {kurada === false && (info.oturum < n
+            ? <p>Kuraya girmek için {kalan > 1 ? `kalan ${kalan} oturumun` : "sonraki oturumun"} sonunda da <strong className="text-slate-900">aynı QR'ı yeniden okut</strong>. Bilgilerin bu telefonda hatırlanır; yalnızca yeni salon kodunu gireceksin.</p>
+            : <p>Kura yalnızca {n} oturumun hepsinde yoklama verenler arasında yapılır; eksik oturumun olduğu için bu kurada yer alamıyorsun.</p>)}
+          {kurada == null && <p>Kura yalnızca {n} oturumun hepsinde yoklama verenler arasında yapılır. Her oturumun sonunda aynı QR'ı yeniden okut.</p>}
+          {info?.prize && <p className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-50 text-red-700 text-sm font-semibold"><Gift className="w-4 h-4" aria-hidden="true" /> {info.prize}</p>}
+          <p className="mt-5 text-xs text-slate-500">Bu sayfayı kapatabilirsin.</p>
+        </StatusCard>
+      </Shell>
+    );
+  }
   if (state === "done" || state === "already") return (
     <Shell>{head}
       <StatusCard icon={state === "done" ? PartyPopper : CheckCircle2} tone="green" title={state === "done" ? `Kaydın alındı${doneName ? `, ${doneName}` : ""}!` : "Zaten katıldın"}>
@@ -159,8 +190,10 @@ export default function KatilPage() {
         <span className={`${DISPLAY} inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 text-red-700 text-xs font-bold uppercase tracking-wider`}>
           <Gift className="w-3.5 h-3.5" aria-hidden="true" /> Hediye Kurası
         </span>
+        {multi && <span className={`${DISPLAY} ml-2 inline-flex items-center px-3 py-1 rounded-full bg-slate-900 text-white text-xs font-bold uppercase tracking-wider`}>{info.oturum}. oturum yoklaması</span>}
         <h1 className={`${DISPLAY} mt-3 text-2xl font-extrabold text-slate-900 leading-tight`}>{info.title}</h1>
         {info.prize && <p className="mt-1.5 text-sm text-slate-600">Hediye: <strong className="text-slate-900">{info.prize}</strong></p>}
+        {multi && <p className="mt-3 text-sm text-slate-600 bg-white border border-gray-200 rounded-xl px-3.5 py-2.5">Kura, <strong className="text-slate-900">{info.oturum_sayisi} oturumun hepsinde</strong> yoklama verenler arasında yapılır. Her oturumun sonunda bu QR'ı okutup o oturumun salon kodunu gir.</p>}
       </div>
 
       <form onSubmit={submit} noValidate className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 space-y-5 shadow-lg shadow-slate-900/5">
@@ -175,7 +208,7 @@ export default function KatilPage() {
             value={form.full_name} onChange={e => set("full_name", e.target.value)} aria-invalid={!!errors.full_name} aria-describedby={errors.full_name ? "full_name-err" : undefined}
             className={`${INPUT} ${err("full_name")}`} />
         </Field>
-        <Field id="student_no" label="Öğrenci numarası" hint="Her öğrenci numarası bir kez katılabilir." error={errors.student_no}>
+        <Field id="student_no" label="Öğrenci numarası" hint={multi ? "Her oturumda aynı numarayı kullan." : "Her öğrenci numarası bir kez katılabilir."} error={errors.student_no}>
           <input ref={refs.student_no} id="student_no" inputMode="numeric" autoComplete="off" placeholder="Örn. 20230801001" maxLength={20}
             value={form.student_no} onChange={e => set("student_no", e.target.value.replace(/[^\d\s]/g, ""))} aria-invalid={!!errors.student_no} aria-describedby={errors.student_no ? "student_no-err" : undefined}
             className={`${INPUT} ${err("student_no")}`} />
@@ -200,6 +233,7 @@ export default function KatilPage() {
               <p><strong>Veri sorumlusu:</strong> Akdeniz Üniversitesi Girişimcilik ve Kariyer Topluluğu (GKT).</p>
               <p><strong>İşlenen bilgiler:</strong> ad soyad, öğrenci numarası, bölüm.</p>
               <p><strong>Amaç:</strong> bu etkinlikteki hediye kurasının yapılması, her öğrencinin bir kez katılmasının sağlanması, kazananların belirlenmesi ve hediyelerin teslimi.</p>
+              {multi && <p><strong>Bu telefonda:</strong> sonraki oturumlarda formu yeniden doldurmaman için ad, numara ve bölümün yalnızca bu telefonun tarayıcısında saklanır.</p>}
               <p><strong>Saklama:</strong> katılım bilgileri kuradan 30 gün sonra otomatik olarak silinir. Kazananların adı sitemizdeki hediye arşivinde kalır; ad yayın onayı vermeyen kazananların soyadı kısaltılarak gösterilir (örn. "Ayşe K."). Bilgiler üçüncü kişilerle paylaşılmaz.</p>
               <p><strong>Hakların:</strong> KVKK 11. madde kapsamındaki taleplerin için info@akdenizgkt.com adresine yazabilirsin. Ayrıntılar: <a href="/kvkk" target="_blank" rel="noopener noreferrer" className="text-red-700 underline">KVKK Aydınlatma Metni</a>.</p>
             </div>
@@ -216,7 +250,7 @@ export default function KatilPage() {
 
         <button type="submit" disabled={sending}
           className={`w-full min-h-[52px] rounded-xl bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white text-base ${DISPLAY} font-bold shadow-lg shadow-red-500/25 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2 ${FOCUS}`}>
-          {sending ? <><Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> Gönderiliyor…</> : "Kuraya katıl"}
+          {sending ? <><Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> Gönderiliyor…</> : multi ? `${info.oturum}. oturum yoklamasını ver` : "Kuraya katıl"}
         </button>
       </form>
     </Shell>

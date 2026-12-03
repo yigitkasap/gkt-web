@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import {
   Plus, Gift, Loader2, QrCode, Users, Copy, Download, Monitor, Maximize2, X, Lock, Unlock, Trash2,
-  ArrowLeft, Search, Pencil, RefreshCw, Dice5, Archive, ExternalLink, Check,
+  ArrowLeft, Search, Pencil, RefreshCw, Dice5, Archive, ExternalLink, Check, SkipForward,
 } from 'lucide-react';
 import { api } from './adminApi';
 import { useAuth, useToast, Modal, ConfirmDialog } from './AdminApp';
@@ -53,6 +53,7 @@ function useLive(id, enabled = true) {
   const [count, setCount] = useState(null);
   const [status, setStatus] = useState(null);
   const [feed, setFeed] = useState([]);
+  const [extra, setExtra] = useState({});   // oturum bilgisi: aktif_oturum, oturum_count, uygun_sayi, oturum_sayilari, rev
   const lastId = useRef(0);
   useEffect(() => {
     if (!id || !enabled) return;
@@ -63,6 +64,7 @@ function useLive(id, enabled = true) {
           const r = await api.getKuraCanli(id, lastId.current);
           if (!alive) return;
           setCount(r.count); setStatus(r.status);
+          setExtra({ aktif: r.aktif_oturum, oturumCount: r.oturum_count, uygun: r.uygun_sayi, sayilar: r.oturum_sayilari, rev: r.rev });
           if (r.yeni.length) {
             lastId.current = r.yeni.at(-1).id;
             setFeed(f => [...r.yeni.slice().reverse(), ...f].slice(0, 60));
@@ -74,7 +76,7 @@ function useLive(id, enabled = true) {
     tick();
     return () => { alive = false; clearTimeout(timer); };
   }, [id, enabled]);
-  return { count, status, feed };
+  return { count, status, feed, ...extra };
 }
 
 /* ═════════════ ANA SAYFA: sekmeler ═════════════ */
@@ -103,7 +105,7 @@ function KuraList() {
   const isManager = ['admin', 'koordinator'].includes(user.role); // K1: direktör görüntüler
   const navigate = useNavigate();
   const [items, setItems] = useState(null);
-  const [form, setForm] = useState({ title: '', prize: '' });
+  const [form, setForm] = useState({ title: '', prize: '', oturum_sayisi: 1 });
   const [creating, setCreating] = useState(false);
 
   useEffect(() => { api.getKuralar().then(setItems).catch(() => { setItems([]); toast('Kuralar yüklenemedi', 'error'); }); }, []);
@@ -124,7 +126,7 @@ function KuraList() {
         <p className="text-sm text-slate-500">Etkinlikte QR ile katılım alın, katılımcıları canlı izleyin, kurayı ekranda yapın.</p>
       </div>
 
-      {isManager && <form onSubmit={create} className="bg-white rounded-xl border border-gray-200 p-4 grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+      {isManager && <form onSubmit={create} className="bg-white rounded-xl border border-gray-200 p-4 grid sm:grid-cols-[1fr_1fr_auto_auto] gap-3 items-end">
         <div>
           <label htmlFor="hk-title" className="block text-sm font-medium text-slate-700 mb-1">Kura adı *</label>
           <input id="hk-title" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Örn. Kariyer Günleri 2026 Hediye Kurası" maxLength={120} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
@@ -133,10 +135,17 @@ function KuraList() {
           <label htmlFor="hk-prize" className="block text-sm font-medium text-slate-700 mb-1">Hediye</label>
           <input id="hk-prize" value={form.prize} onChange={e => setForm(f => ({ ...f, prize: e.target.value }))} placeholder="Örn. Kablosuz kulaklık" maxLength={200} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
         </div>
+        <div>
+          <label htmlFor="hk-oturum" className="block text-sm font-medium text-slate-700 mb-1">Yoklama</label>
+          <select id="hk-oturum" value={form.oturum_sayisi} onChange={e => setForm(f => ({ ...f, oturum_sayisi: Number(e.target.value) }))} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500">
+            <option value={1}>Tek seferlik</option>
+            {[2, 3, 4, 5].map(n => <option key={n} value={n}>{n} oturum</option>)}
+          </select>
+        </div>
         <button disabled={creating} className="flex items-center justify-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white text-sm font-semibold rounded-lg transition">
           {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Kura oluştur
         </button>
-        <p className="sm:col-span-3 text-xs text-slate-500">Oluşturunca QR kod ve 4 haneli salon kodu üretilir. Katılım siz açana kadar kapalı kalır. Hediye nakit olamaz; kura etkinlik içinde başlayıp bitmelidir.</p>
+        <p className="sm:col-span-4 text-xs text-slate-500">Oluşturunca QR kod ve 4 haneli salon kodu üretilir. Katılım siz açana kadar kapalı kalır. Birden fazla oturum seçerseniz her oturumun sonunda aynı QR ile yoklama alınır ve kura yalnızca <strong>bütün oturumlarda</strong> yoklama verenler arasında yapılır. Hediye nakit olamaz; kura etkinlik içinde başlayıp bitmelidir.</p>
       </form>}
 
       {items === null ? <div className="flex justify-center py-12"><Loader2 className="w-7 h-7 text-red-500 animate-spin" /></div>
@@ -149,9 +158,9 @@ function KuraList() {
                   <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center shrink-0"><Gift className="w-5 h-5 text-red-600" /></div>
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-slate-800 truncate">{k.title}</p>
-                    <p className="text-xs text-slate-500 truncate">{[k.prize, fmtDate(k.created_at)].filter(Boolean).join(' · ')}</p>
+                    <p className="text-xs text-slate-500 truncate">{[k.prize, k.oturum_sayisi > 1 ? `${k.oturum_sayisi} oturum` : '', fmtDate(k.created_at)].filter(Boolean).join(' · ')}</p>
                   </div>
-                  <span className="hidden sm:inline-flex items-center gap-1 text-sm text-slate-600 shrink-0"><Users className="w-4 h-4" />{k.purged_at ? '—' : k.participant_count}</span>
+                  <span className="hidden sm:inline-flex items-center gap-1 text-sm text-slate-600 shrink-0" title={k.oturum_sayisi > 1 ? 'Bütün oturumlara katılan' : 'Katılımcı'}><Users className="w-4 h-4" />{k.purged_at ? '—' : (k.oturum_sayisi > 1 ? k.uygun_sayi : k.participant_count)}</span>
                   <StatusBadge status={k.status} />
                 </Link>
               </li>
@@ -177,7 +186,7 @@ export function KuraDetail() {
   const [copied, setCopied] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const [editOpen, setEditOpen] = useState(false);
-  const [edit, setEdit] = useState({ title: '', prize: '' });
+  const [edit, setEdit] = useState({ title: '', prize: '', oturum_sayisi: 1 });
   const present = params.get('sunum') === '1';
   const [setupOpen, setSetupOpen] = useState(false);
   const [drawing, setDrawing] = useState(false);
@@ -195,16 +204,25 @@ export function KuraDetail() {
   const live = useLive(id, !!kura && !kura.purged_at);
   const status = live.status || kura?.status;
   const count = live.count ?? kura?.participant_count ?? 0;
+  const oturumSayisi = kura?.oturum_sayisi || 1;
+  const multi = oturumSayisi > 1;
+  const aktif = live.aktif ?? kura?.aktif_oturum ?? 1;
+  const sayilar = live.sayilar ?? kura?.oturum_sayilari ?? [];
+  const oturumCount = live.oturumCount ?? sayilar[aktif - 1] ?? 0;
+  const uygun = live.uygun ?? kura?.uygun_sayi ?? 0;
+  const drawCount = multi ? uygun : count;   // kuraya girecek kişi sayısı
 
-  // Liste, sayı değiştikçe en fazla 4 sn'de bir yenilenir
+  // Liste, yoklama sayısı değiştikçe en fazla 4 sn'de bir yenilenir (2. oturumda kişi sayısı değişmeden yoklama artar)
   const lastRowsLoad = useRef(0);
+  const rowsRev = useRef(null);
   useEffect(() => {
-    if (live.count == null || live.count === rows.length) return;
+    if (live.rev == null || live.rev === rowsRev.current || !isManager) return;
     const wait = Math.max(0, 4000 - (Date.now() - lastRowsLoad.current));
-    const t = setTimeout(() => { lastRowsLoad.current = Date.now(); loadRows(); }, wait);
+    const t = setTimeout(() => { lastRowsLoad.current = Date.now(); rowsRev.current = live.rev; loadRows(); }, wait);
     return () => clearTimeout(t);
-  }, [live.count, rows.length, loadRows]);
+  }, [live.rev, loadRows]);
   useEffect(() => { if (live.status && kura && live.status !== kura.status) load(); }, [live.status]);
+  useEffect(() => { if (live.aktif && kura && live.aktif !== kura.aktif_oturum) load(); }, [live.aktif]);   // yeni oturum: salon kodu değişti
 
   const url = kura ? joinUrl(kura.token) : '';
   const qr = useQr(url, 720);
@@ -213,6 +231,12 @@ export function KuraDetail() {
   const setDurum = async (s) => {
     setBusy(true);
     try { const k = await api.setKuraDurum(id, s); setKura(prev => ({ ...prev, ...k })); toast(s === 'acik' ? 'Katılım açıldı' : 'Katılım kapatıldı'); }
+    catch (err) { toast(err.message, 'error'); }
+    finally { setBusy(false); }
+  };
+  const nextOturum = async () => {
+    setBusy(true);
+    try { const k = await api.nextKuraOturum(id); setKura(prev => ({ ...prev, ...k })); toast(`${k.aktif_oturum}. oturum yoklaması açıldı · yeni salon kodu ${k.room_code}`); }
     catch (err) { toast(err.message, 'error'); }
     finally { setBusy(false); }
   };
@@ -225,6 +249,7 @@ export function KuraDetail() {
     try {
       if (c.type === 'row') { await api.deleteKuraKatilimci(id, c.row.id); toast('Katılımcı silindi'); loadRows(); }
       if (c.type === 'kura') { await api.deleteKura(id); toast('Kura silindi'); navigate('/admin/hediye'); }
+      if (c.type === 'oturum') await nextOturum();
     } catch (err) { toast(err.message, 'error'); }
   };
   const saveEdit = async () => {
@@ -236,7 +261,8 @@ export function KuraDetail() {
     winners: (kura?.results || []).filter(r => r.kind === 'asil'),
     backups: (kura?.results || []).filter(r => r.kind === 'yedek'),
   }), [kura]);
-  const pool = useMemo(() => rows.map(r => shortName(r.full_name)), [rows]);
+  // Ekrandaki isim akışında yalnızca kuraya girenler döner
+  const pool = useMemo(() => rows.filter(r => !multi || r.kurada).map(r => shortName(r.full_name)), [rows, multi]);
 
   const startDraw = async ({ winner_count, backup_count, seconds }) => {
     setDrawing(true);
@@ -275,7 +301,7 @@ export function KuraDetail() {
   }, [rows, search]);
 
   if (!kura) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 text-red-500 animate-spin" /></div>;
-  if (present) return <Presentation kura={kura} status={status} count={count} feed={live.feed} qr={qr} pool={pool} onDraw={isManager ? drawFromPresentation : null} onClose={() => setParams({})} />;
+  if (present) return <Presentation kura={kura} status={status} count={multi ? oturumCount : count} drawCount={drawCount} multi={multi} aktif={aktif} oturumSayisi={oturumSayisi} feed={live.feed} qr={qr} pool={pool} onDraw={isManager ? drawFromPresentation : null} onClose={() => setParams({})} />;
 
   return (
     <div className="space-y-4">
@@ -286,15 +312,17 @@ export function KuraDetail() {
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-xl font-bold text-slate-800">{kura.title}</h1>
             <StatusBadge status={status} />
+            {multi && !drawn && <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white">Oturum {aktif} / {oturumSayisi}</span>}
           </div>
           <p className="text-sm text-slate-500 mt-0.5">{kura.prize ? <>Hediye: <strong className="text-slate-700">{kura.prize}</strong></> : 'Hediye belirtilmedi'}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {isManager && !drawn && <button onClick={() => { setEdit({ title: kura.title, prize: kura.prize || '' }); setEditOpen(true); }} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-slate-700 hover:bg-gray-50"><Pencil className="w-4 h-4" /> Düzenle</button>}
+          {isManager && !drawn && <button onClick={() => { setEdit({ title: kura.title, prize: kura.prize || '', oturum_sayisi: oturumSayisi }); setEditOpen(true); }} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-slate-700 hover:bg-gray-50"><Pencil className="w-4 h-4" /> Düzenle</button>}
           {isManager && !drawn && !kura.purged_at && (status === 'acik'
             ? <button disabled={busy} onClick={() => setDurum('kapali')} className="flex items-center gap-2 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-semibold"><Lock className="w-4 h-4" /> Katılımı kapat</button>
             : <button disabled={busy} onClick={() => setDurum('acik')} className="flex items-center gap-2 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold"><Unlock className="w-4 h-4" /> Katılımı aç</button>)}
-          {isManager && !drawn && <button onClick={() => setSetupOpen(true)} disabled={!count} title={count ? '' : 'Henüz katılımcı yok'} className="flex items-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white rounded-lg text-sm font-semibold"><Dice5 className="w-4 h-4" /> Kurayı çek</button>}
+          {isManager && multi && !drawn && !kura.purged_at && aktif < oturumSayisi && status !== 'taslak' && <button disabled={busy} onClick={() => setConfirm({ type: 'oturum' })} className="flex items-center gap-2 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold"><SkipForward className="w-4 h-4" /> {aktif + 1}. oturum yoklamasını başlat</button>}
+          {isManager && !drawn && <button onClick={() => setSetupOpen(true)} disabled={!drawCount} title={drawCount ? '' : (multi ? 'Bütün oturumlarda yoklama veren kimse yok' : 'Henüz katılımcı yok')} className="flex items-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white rounded-lg text-sm font-semibold"><Dice5 className="w-4 h-4" /> Kurayı çek</button>}
           {['admin', 'koordinator'].includes(user.role) && <button onClick={() => setConfirm({ type: 'kura' })} className="p-2 border border-gray-200 rounded-lg text-red-600 hover:bg-red-50" title="Kurayı sil" aria-label="Kurayı sil"><Trash2 className="w-4 h-4" /></button>}
         </div>
       </div>
@@ -353,9 +381,14 @@ export function KuraDetail() {
           <div className="grid sm:grid-cols-[auto_1fr] gap-4">
             <div className="bg-white rounded-xl border border-gray-200 p-5 sm:min-w-[200px]">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                {status === 'acik' && <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />} Katılımcı
+                {status === 'acik' && <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />} {multi ? `${aktif}. oturum yoklaması` : 'Katılımcı'}
               </p>
-              <p className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] text-5xl font-extrabold text-slate-900 mt-2 tabular-nums">{kura.purged_at ? '—' : count}</p>
+              <p className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] text-5xl font-extrabold text-slate-900 mt-2 tabular-nums">{kura.purged_at ? '—' : (multi ? oturumCount : count)}</p>
+              {multi && !kura.purged_at && <div className="mt-3 pt-3 border-t border-gray-100 space-y-1 text-sm">
+                <p className="flex justify-between gap-3"><span className="text-slate-600">Kuraya girecek</span><strong className="text-emerald-700 tabular-nums">{uygun}</strong></p>
+                {sayilar.map((n, i) => <p key={i} className="flex justify-between gap-3 text-xs text-slate-500"><span>{i + 1}. oturum</span><span className="tabular-nums">{i + 1 > aktif && n === 0 ? '—' : n}</span></p>)}
+                <p className="text-xs text-slate-500 pt-1">Kura yalnızca {oturumSayisi} oturumun hepsinde yoklama verenler arasında.</p>
+              </div>}
               <p className="text-xs text-slate-500 mt-1">2 saniyede bir güncellenir</p>
             </div>
             <div className="bg-white rounded-xl border border-gray-200 p-4 min-w-0">
@@ -364,7 +397,7 @@ export function KuraDetail() {
                 <ul className="space-y-1 max-h-32 overflow-y-auto">
                   {live.feed.slice(0, 12).map(f => (
                     <li key={f.id} className="flex items-center justify-between gap-2 text-sm">
-                      <span className="truncate text-slate-800">{f.full_name} <span className="text-slate-500">· {f.department}</span></span>
+                      <span className="truncate text-slate-800">{f.full_name} <span className="text-slate-500">· {f.department}{multi ? ` · ${f.oturum}. oturum` : ''}</span></span>
                       <span className="text-xs text-slate-500 shrink-0 tabular-nums">{fmtTime(f.created_at)}</span>
                     </li>
                   ))}
@@ -387,7 +420,7 @@ export function KuraDetail() {
             <div className="max-h-[420px] overflow-auto">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-gray-50 text-xs text-slate-600">
-                  <tr><th className="text-left px-3 py-2 font-semibold">#</th><th className="text-left px-3 py-2 font-semibold">Ad soyad</th><th className="text-left px-3 py-2 font-semibold">Öğrenci no</th><th className="text-left px-3 py-2 font-semibold hidden md:table-cell">Bölüm</th><th className="text-left px-3 py-2 font-semibold hidden sm:table-cell">Saat</th><th className="px-3 py-2"><span className="sr-only">İşlem</span></th></tr>
+                  <tr><th className="text-left px-3 py-2 font-semibold">#</th><th className="text-left px-3 py-2 font-semibold">Ad soyad</th><th className="text-left px-3 py-2 font-semibold">Öğrenci no</th><th className="text-left px-3 py-2 font-semibold hidden md:table-cell">Bölüm</th>{multi && <th className="text-left px-3 py-2 font-semibold">Yoklama</th>}<th className="text-left px-3 py-2 font-semibold hidden sm:table-cell">Saat</th><th className="px-3 py-2"><span className="sr-only">İşlem</span></th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {filtered.map((r) => (
@@ -396,11 +429,15 @@ export function KuraDetail() {
                       <td className="px-3 py-2 text-slate-800">{r.full_name}{r.publish_ok ? '' : <span className="ml-1.5 text-xs text-slate-500" title="Ad yayın onayı yok: arşivde soyadı kısaltılır">(kısaltılır)</span>}</td>
                       <td className="px-3 py-2 text-slate-700 tabular-nums">{r.student_no}</td>
                       <td className="px-3 py-2 text-slate-700 hidden md:table-cell">{r.department}</td>
+                      {multi && <td className="px-3 py-2"><span className="inline-flex items-center gap-1" title={r.kurada ? 'Bütün oturumlarda var: kuraya girer' : 'Eksik oturum: kuraya girmez'}>
+                        {Array.from({ length: oturumSayisi }, (_, i) => <span key={i} className={`w-5 h-5 rounded text-[11px] font-bold flex items-center justify-center ${r.oturumlar?.includes(i + 1) ? (r.kurada ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-white') : 'bg-gray-100 text-slate-400'}`}>{i + 1}</span>)}
+                        <span className="sr-only">{r.kurada ? 'kuraya girer' : 'kuraya girmez'}</span>
+                      </span></td>}
                       <td className="px-3 py-2 text-slate-500 hidden sm:table-cell tabular-nums">{fmtTime(r.created_at)}</td>
                       <td className="px-3 py-2 text-right">{!drawn && <button onClick={() => setConfirm({ type: 'row', row: r })} className="p-1.5 rounded-md text-red-600 hover:bg-red-50" title="Kaydı sil" aria-label={`${r.full_name} kaydını sil`}><Trash2 className="w-4 h-4" /></button>}</td>
                     </tr>
                   ))}
-                  {filtered.length === 0 && <tr><td colSpan={6} className="px-3 py-8 text-center text-slate-500">{rows.length ? 'Aramaya uyan katılımcı yok.' : 'Henüz katılımcı yok.'}</td></tr>}
+                  {filtered.length === 0 && <tr><td colSpan={multi ? 7 : 6} className="px-3 py-8 text-center text-slate-500">{rows.length ? 'Aramaya uyan katılımcı yok.' : 'Henüz katılımcı yok.'}</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -408,7 +445,7 @@ export function KuraDetail() {
         </div>
       </div>
 
-      <DrawSetup open={setupOpen} onClose={() => setSetupOpen(false)} participantCount={count} busy={drawing} onStart={startDraw} />
+      <DrawSetup open={setupOpen} onClose={() => setSetupOpen(false)} participantCount={drawCount} busy={drawing} onStart={startDraw} />
       {show && <DrawShow kura={kura} results={show.results} pool={pool} seconds={show.seconds} startAtEnd={show.startAtEnd} onClose={() => setShow(null)} onSave={status === 'cekildi' ? openSave : undefined} />}
 
       <Modal open={saveOpen} onClose={() => setSaveOpen(false)} title="Hediye arşivine kaydet">
@@ -434,11 +471,19 @@ export function KuraDetail() {
         <div className="space-y-4">
           <div><label htmlFor="hk-e-title" className="block text-sm font-medium text-slate-700 mb-1">Kura adı</label><input id="hk-e-title" value={edit.title} onChange={e => setEdit(v => ({ ...v, title: e.target.value }))} maxLength={120} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" /></div>
           <div><label htmlFor="hk-e-prize" className="block text-sm font-medium text-slate-700 mb-1">Hediye</label><input id="hk-e-prize" value={edit.prize} onChange={e => setEdit(v => ({ ...v, prize: e.target.value }))} maxLength={200} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" /></div>
+          <div><label htmlFor="hk-e-oturum" className="block text-sm font-medium text-slate-700 mb-1">Yoklama</label>
+            <select id="hk-e-oturum" value={edit.oturum_sayisi} onChange={e => setEdit(v => ({ ...v, oturum_sayisi: Number(e.target.value) }))} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500">
+              {[1, 2, 3, 4, 5].filter(n => n >= aktif).map(n => <option key={n} value={n}>{n === 1 ? 'Tek seferlik' : `${n} oturum`}</option>)}
+            </select>
+            <p className="text-xs text-slate-500 mt-1">Kura yalnızca bütün oturumlarda yoklama verenler arasında yapılır.</p></div>
           <div className="flex justify-end gap-2"><button onClick={() => setEditOpen(false)} className="px-4 py-2 text-sm text-slate-600 hover:bg-gray-100 rounded-lg">İptal</button><button onClick={saveEdit} className="px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg">Kaydet</button></div>
         </div>
       </Modal>
-      <ConfirmDialog open={!!confirm} title={confirm?.type === 'kura' ? 'Kurayı sil' : 'Katılımcıyı sil'}
-        message={confirm?.type === 'kura' ? 'Kura ve bütün katılımcı kayıtları silinecek. Arşive kaydedilmiş sonuç kalır.' : `${confirm?.row?.full_name} (${confirm?.row?.student_no}) kuradan çıkarılacak.`}
+      <ConfirmDialog open={!!confirm} title={confirm?.type === 'kura' ? 'Kurayı sil' : confirm?.type === 'oturum' ? `${aktif + 1}. oturum yoklamasını başlat` : 'Katılımcıyı sil'}
+        message={confirm?.type === 'kura' ? 'Kura ve bütün katılımcı kayıtları silinecek. Arşive kaydedilmiş sonuç kalır.'
+          : confirm?.type === 'oturum' ? `${aktif}. oturumun yoklaması kapanır, ${aktif + 1}. oturumun yoklaması yeni bir salon koduyla hemen açılır. QR aynı kalır; öğrenciler aynı QR'ı yeniden okutur. Geri alınamaz.`
+          : `${confirm?.row?.full_name} (${confirm?.row?.student_no}) kuradan çıkarılacak.`}
+        confirmLabel={confirm?.type === 'oturum' ? 'Başlat' : 'Sil'} tone={confirm?.type === 'oturum' ? 'neutral' : 'danger'}
         onConfirm={doConfirm} onCancel={() => setConfirm(null)} />
     </div>
   );
@@ -446,13 +491,13 @@ export function KuraDetail() {
 
 /* ═════════════ SUNUM EKRANI (projeksiyon) ═════════════ */
 
-function Presentation({ kura, status, count, feed, qr, pool, onDraw, onClose }) {
+function Presentation({ kura, status, count, drawCount, multi, aktif, oturumSayisi, feed, qr, pool, onDraw, onClose }) {
   const ref = useRef(null);
   const [setup, setSetup] = useState(false);
   const [drawBusy, setDrawBusy] = useState(false);
   const [drawError, setDrawError] = useState('');
   const [showDraw, setShowDraw] = useState(null);   // { results, seconds }
-  const canDraw = !!onDraw && !['cekildi', 'kaydedildi'].includes(status) && count > 0;
+  const canDraw = !!onDraw && !['cekildi', 'kaydedildi'].includes(status) && drawCount > 0;
   const startDraw = async ({ winner_count, backup_count, seconds }) => {
     setDrawBusy(true); setDrawError('');
     try { const results = await onDraw({ winner_count, backup_count }); setSetup(false); setShowDraw({ results, seconds }); }
@@ -498,7 +543,10 @@ function Presentation({ kura, status, count, feed, qr, pool, onDraw, onClose }) 
         </div>
 
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-2 px-[1vw] py-[0.5vh] rounded-full bg-red-600 font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-bold uppercase tracking-wider text-[1vw]"><Gift className="w-[1.2vw] h-[1.2vw]" /> Hediye Kurası</p>
+          <div className="flex items-center gap-[0.8vw] flex-wrap">
+            <p className="inline-flex items-center gap-2 px-[1vw] py-[0.5vh] rounded-full bg-red-600 font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-bold uppercase tracking-wider text-[1vw]"><Gift className="w-[1.2vw] h-[1.2vw]" /> Hediye Kurası</p>
+            {multi && <p className="inline-flex items-center px-[1vw] py-[0.5vh] rounded-full bg-white/15 font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-bold uppercase tracking-wider text-[1vw]">{aktif}. oturum yoklaması · {aktif} / {oturumSayisi}</p>}
+          </div>
           <h1 className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-extrabold leading-[1.05] text-[3.6vw] mt-[2vh]">{kura.title}</h1>
           {kura.prize && <p className="text-white/80 text-[1.7vw] mt-[1vh]">Hediye: <strong className="text-white">{kura.prize}</strong></p>}
 
@@ -508,9 +556,13 @@ function Presentation({ kura, status, count, feed, qr, pool, onDraw, onClose }) 
               <p className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-extrabold text-[6vw] leading-none tracking-[0.18em] mt-[1vh] text-red-400">{kura.room_code}</p>
             </div>
             <div>
-              <p className="text-white/60 uppercase tracking-[0.2em] text-[1vw] font-semibold flex items-center gap-2">{open && <span className="w-[0.7vw] h-[0.7vw] rounded-full bg-emerald-400 animate-pulse" />} Katılımcı</p>
+              <p className="text-white/60 uppercase tracking-[0.2em] text-[1vw] font-semibold flex items-center gap-2">{open && <span className="w-[0.7vw] h-[0.7vw] rounded-full bg-emerald-400 animate-pulse" />} {multi ? 'Bu oturum' : 'Katılımcı'}</p>
               <p className={`font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-extrabold text-[6vw] leading-none mt-[1vh] tabular-nums transition-transform duration-300 ${bump ? 'scale-110 text-emerald-300' : ''}`}>{count}</p>
             </div>
+            {multi && aktif > 1 && <div>
+              <p className="text-white/60 uppercase tracking-[0.2em] text-[1vw] font-semibold">Kuraya girecek</p>
+              <p className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-extrabold text-[6vw] leading-none mt-[1vh] tabular-nums text-emerald-300">{drawCount}</p>
+            </div>}
           </div>
 
           <ol className="mt-[4vh] flex gap-[2vw] text-white/80 text-[1.25vw]">
@@ -518,6 +570,7 @@ function Presentation({ kura, status, count, feed, qr, pool, onDraw, onClose }) 
               <li key={s} className="flex items-center gap-[0.6vw]"><span className="w-[2vw] h-[2vw] rounded-full bg-white/10 flex items-center justify-center font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-bold text-[1vw]">{i + 1}</span>{s}</li>
             ))}
           </ol>
+          {multi && <p className="mt-[2vh] text-white/70 text-[1.15vw]">Kura, {oturumSayisi} oturumun <strong className="text-white">hepsinde</strong> yoklama verenler arasında yapılır. Her oturumun sonunda aynı QR'ı yeniden okut.</p>}
 
           <div className="mt-[4vh] h-[6vh] overflow-hidden" aria-live="polite">
             <div className="flex gap-[1vw] flex-nowrap">
@@ -529,7 +582,7 @@ function Presentation({ kura, status, count, feed, qr, pool, onDraw, onClose }) 
         </div>
       </div>
       <p className="relative text-center text-white/50 text-[0.9vw] pb-[2vh]">Hediyeler nakit değildir. Kura bu etkinlikte, yalnızca katılımcılar arasında yapılır.</p>
-      {setup && <PresentDrawSetup participantCount={count} busy={drawBusy} error={drawError} onStart={startDraw} onClose={() => setSetup(false)} />}
+      {setup && <PresentDrawSetup participantCount={drawCount} busy={drawBusy} error={drawError} onStart={startDraw} onClose={() => setSetup(false)} />}
       {showDraw && <DrawShow kura={kura} results={showDraw.results} pool={pool} seconds={showDraw.seconds} onClose={() => setShowDraw(null)} />}
     </div>,
     document.body

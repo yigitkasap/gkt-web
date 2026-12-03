@@ -166,6 +166,10 @@ export const api = {
     if (isDemoMode()) throw new Error(DEMO_WRITE_ERROR);
     return request(`${API}/hediye-kurasi/${id}/durum`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ status }) });
   },
+  nextKuraOturum: (id) => {
+    if (isDemoMode()) throw new Error(DEMO_WRITE_ERROR);
+    return request(`${API}/hediye-kurasi/${id}/sonraki-oturum`, { method: 'POST', headers: authHeaders() });
+  },
   drawKura: (id, data) => {
     if (isDemoMode()) throw new Error(DEMO_WRITE_ERROR);
     return request(`${API}/hediye-kurasi/${id}/cek`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(data) });

@@ -372,6 +372,17 @@ db.exec(`
     department TEXT DEFAULT '',
     publish_ok INTEGER DEFAULT 0
   );
+
+  -- Çok oturumlu hediye kurası: her oturumun sonunda yoklama (aynı QR, oturuma özel salon kodu).
+  -- Kura yalnızca bütün oturumlarda yoklama verenler arasında yapılır.
+  CREATE TABLE IF NOT EXISTS hediye_yoklama (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kura_id INTEGER NOT NULL,
+    katilimci_id INTEGER NOT NULL,
+    oturum INTEGER NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(katilimci_id, oturum)
+  );
 `);
 
 // ═══════ MIGRATIONS ═══════
@@ -415,6 +426,17 @@ try { db.exec("ALTER TABLE blog_posts ADD COLUMN cover_image TEXT"); } catch {}
 try { db.exec("ALTER TABLE blog_posts ADD COLUMN is_published INTEGER DEFAULT 1"); } catch {}
 try { db.exec("ALTER TABLE blog_posts ADD COLUMN department TEXT"); } catch {}
 try { db.exec("ALTER TABLE blog_posts ADD COLUMN created_by INTEGER"); } catch {}
+
+// Migration: hediye kurası oturumları (Aralık 2026). Mevcut kuralar tek oturumlu;
+// eski katılımcılara 1. oturum yoklaması yazılır (yalnızca tek oturumlu kuralarda, bir kez).
+try { db.exec("ALTER TABLE hediye_kuralari ADD COLUMN oturum_sayisi INTEGER DEFAULT 1"); } catch {}
+try { db.exec("ALTER TABLE hediye_kuralari ADD COLUMN aktif_oturum INTEGER DEFAULT 1"); } catch {}
+try {
+  db.exec(`INSERT OR IGNORE INTO hediye_yoklama (kura_id, katilimci_id, oturum, created_at)
+    SELECT p.kura_id, p.id, 1, p.created_at FROM hediye_katilimcilar p
+    WHERE NOT EXISTS (SELECT 1 FROM hediye_yoklama y WHERE y.katilimci_id = p.id)
+      AND p.kura_id IN (SELECT id FROM hediye_kuralari WHERE COALESCE(oturum_sayisi, 1) = 1)`);
+} catch (e) { console.error('[db] hediye yoklama göçü:', e.message); }
 
 // Generate slugs for existing posts that don't have one
 const slugify = (text) => text.toLowerCase().replace(/ş/g,'s').replace(/ç/g,'c').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ö/g,'o').replace(/ı/g,'i').replace(/İ/g,'i').replace(/[^a-z0-9\s-]/g,'').replace(/\s+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');

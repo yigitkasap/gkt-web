@@ -35,15 +35,31 @@ MPİ'nin Çekilişevi sisteminden (cekilisevi.gov.tr) görüş almak en güvenli
 5. **Kaydet:** gösteri sonunda ya da sonuç panelinde *Hediye arşivine kaydet* → kayıt adı.
    Sonuç sitede `/hediye` sayfasında görünür (sayfa Arşiv sekmesinden açılıp kapatılır).
 
+## Çok oturumlu kura (yoklama)
+Etkinlik birden fazla oturumdan oluşuyorsa ve hediye yalnızca **bütün oturumlarda bulunanlar** arasında verilecekse:
+1. Kurayı oluştururken *Yoklama* → *2 oturum* (en fazla 5). Sonradan *Düzenle*'den de değiştirilebilir.
+2. **1. oturum bitince:** *Katılımı aç*. Öğrenciler QR'ı okutur, formu doldurur, salon kodunu girer.
+3. **2. oturum bitince:** *2. oturum yoklamasını başlat*. 1. oturumun yoklaması kapanır, 2. oturum **yeni bir salon koduyla** açılır
+   (1. oturumun kodu artık geçmez). QR aynıdır; öğrenciler aynı QR'ı yeniden okutur. Telefon ilk seferdeki bilgileri hatırlar,
+   öğrenci yalnızca yeni salon kodunu girer.
+4. Panelde ve sunum ekranında *bu oturumun* yoklama sayısı ve **Kuraya girecek** (bütün oturumlarda yoklaması olan) sayısı görünür.
+   Katılımcı listesinde her kişinin hangi oturumlarda yoklama verdiği işaretlidir (yeşil: kuraya girer).
+5. **Kura** yalnızca bütün oturumlarda yoklama verenler arasında çekilir; ekrandaki isim akışında da yalnızca onlar döner.
+
+Öğrenci kaydı öğrenci numarasıyla tekildir; ilk kayıttaki ad ve bölüm esas alınır. Yalnızca 2. oturuma gelen biri de kaydolabilir,
+ama yoklaması eksik kaldığı için kuraya girmez (telefonda bunu söyleyen bir mesaj görür).
+Sınır: salon kodu yoklamanın salonda alındığını garanti etmez; kodu oturum bitiminde ekranda gösterin ve yoklamayı kısa tutun.
+
 ## Teknik
 | Parça | Yer |
 |---|---|
 | API | `server/routes/hediyeKurasi.js` (`/api/hediye-kurasi`) |
-| Tablolar | `hediye_kuralari`, `hediye_katilimcilar`, `hediye_sonuclar` (`server/db.js`) |
+| Tablolar | `hediye_kuralari` (`oturum_sayisi`, `aktif_oturum`), `hediye_katilimcilar`, `hediye_yoklama` (katılımcı × oturum), `hediye_sonuclar` (`server/db.js`) |
 | Katılım formu | `src/KatilPage.jsx` (`/katil/<anahtar>`, site düzeni dışında, noindex) |
 | Panel | `src/admin/AdminHediye.jsx` (liste, ayrıntı, sunum ekranı), `src/admin/HediyeKuraEkrani.jsx` (kurulum + gösteri) |
 | Site arşivi | `HediyePage` → `/hediye` (`src/App.jsx`); eski `/hediye-kurasi`, `/cekilis`, `/cekilis-sonuclari` 301 ile yönlenir |
 
 - Katılım uçları genel hız sınırından muaftır (kampüs Wi-Fi'ında yüzlerce kişi tek IP'yi paylaşır); kendi sınırları vardır (katılım 600/dk/IP).
 - Yük testi (yerel): 2000 eşzamanlı katılım 1,5 sn, hata yok. Veritabanı katmanının bellek düzeltmesi bu yük için gereklidir (bkz. `server/db.js` başındaki not).
-- Yetki: kura oluşturma/açma/çekme/kaydetme giriş yapmış her rol; kura silme koordinatör ve admin.
+- Yetki (K1, Aralık 2026): kura oluşturma, açma/kapatma, sonraki oturum, çekme, kaydetme ve silme koordinatör ve admin; direktör kuraları, QR'ı ve canlı sayıyı görür.
+- Eski (tek oturumlu) kuraların katılımcılarına açılışta 1. oturum yoklaması yazılır (`server/db.js` göçü); davranış değişmez.
