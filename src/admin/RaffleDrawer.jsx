@@ -315,7 +315,7 @@ export default function RaffleDrawer({ open, onClose, raffleName, onSaveWinner, 
               <Dice5 className="w-5 h-5 text-red-500" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-bold text-slate-800 truncate">Çekiliş Çek</h1>
+              <h1 className="text-xl font-bold text-slate-800 truncate">Listeden Kura Çek</h1>
               {raffleName && <p className="text-xs text-slate-400 truncate">{raffleName}</p>}
             </div>
           </div>
@@ -412,7 +412,7 @@ export default function RaffleDrawer({ open, onClose, raffleName, onSaveWinner, 
 
           {/* Settings card */}
           <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
-            <h2 className="text-sm font-semibold text-slate-800">Çekiliş Ayarları</h2>
+            <h2 className="text-sm font-semibold text-slate-800">Kura Ayarları</h2>
 
             <div className="grid grid-cols-2 gap-3">
               <Counter label="Kazanan sayısı" value={winnerCount} onChange={v => setWinnerCount(Math.max(1, v))} min={1} />
@@ -427,7 +427,7 @@ export default function RaffleDrawer({ open, onClose, raffleName, onSaveWinner, 
                 onChange={e => setExcludeWinners(e.target.checked)}
                 className="mt-0.5 w-4 h-4 text-red-600 rounded border-gray-300 focus:ring-red-500"
               />
-              <span className="text-sm text-slate-600 leading-snug">Önceki kazanan ve yedekler bu çekilişe dahil olmasın</span>
+              <span className="text-sm text-slate-600 leading-snug">Önceki kazanan ve yedekler bu kuraya dahil olmasın</span>
             </label>
 
             <button
@@ -435,7 +435,7 @@ export default function RaffleDrawer({ open, onClose, raffleName, onSaveWinner, 
               disabled={poolCount === 0 || isDrawing}
               className="w-full px-4 py-3 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:bg-red-300 disabled:cursor-not-allowed rounded-lg transition flex items-center justify-center gap-2"
             >
-              <Dice5 className="w-4 h-4" /> Çekilişi Başlat
+              <Dice5 className="w-4 h-4" /> Kurayı Başlat
             </button>
             {poolCount === 0 && names.length > 0 && (
               <p className="text-xs text-center text-slate-400">Havuz boş. Listeyi temizle veya "hariç tut" seçeneğini kapat.</p>
@@ -464,7 +464,7 @@ export default function RaffleDrawer({ open, onClose, raffleName, onSaveWinner, 
                         onClick={() => saveResultsToRaffle(winners, backups)}
                         disabled={savingWinner}
                         className="text-[10px] uppercase tracking-wider text-white bg-red-600 hover:bg-red-700 rounded px-2.5 py-1 transition disabled:opacity-40 inline-flex items-center gap-1 font-semibold"
-                        title="Tüm kazananları ve yedekleri çekilişe kaydet"
+                        title="Tüm kazananları ve yedekleri kuraya kaydet"
                       >
                         <Save className="w-3 h-3" /> {savingWinner ? 'Kaydediliyor...' : (backups.length > 0 ? 'Hepsini Kaydet' : 'Kaydet')}
                       </button>
@@ -588,7 +588,7 @@ export default function RaffleDrawer({ open, onClose, raffleName, onSaveWinner, 
             {/* Countdown phase */}
             {drawPhase === 'countdown' && (
               <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-                <p className="text-[10px] uppercase tracking-[0.3em] text-slate-400 font-semibold mb-4">Çekiliş Başlıyor</p>
+                <p className="text-[10px] uppercase tracking-[0.3em] text-slate-400 font-semibold mb-4">Kura Başlıyor</p>
                 <div
                   key={countdownValue}
                   className="inline-flex items-center justify-center w-32 h-32 rounded-full bg-gradient-to-br from-red-500 to-red-700 shadow-xl shadow-red-500/40 rd-pop relative"

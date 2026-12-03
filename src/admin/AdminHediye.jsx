@@ -1,0 +1,425 @@
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import QRCode from 'qrcode';
+import {
+  Plus, Gift, Loader2, QrCode, Users, Copy, Download, Monitor, Maximize2, X, Lock, Unlock, Trash2,
+  ArrowLeft, Search, Pencil, RefreshCw, Dice5, Archive, ExternalLink, Check,
+} from 'lucide-react';
+import { api } from './adminApi';
+import { useAuth, useToast, Modal, ConfirmDialog } from './AdminApp';
+import AdminRaffles from './AdminRaffles';
+
+/* Hediye Kurası — QR ile katılım, canlı takip, kura ve arşiv.
+   "Çekiliş" kelimesi kullanılmaz (yönetim kararı): her yerde "hediye kurası". */
+
+const STATUS = {
+  taslak: { label: 'Hazır · katılım kapalı', cls: 'bg-slate-100 text-slate-700' },
+  acik: { label: 'Katılım açık', cls: 'bg-emerald-100 text-emerald-800' },
+  kapali: { label: 'Katılım kapalı', cls: 'bg-amber-100 text-amber-800' },
+  cekildi: { label: 'Kura çekildi', cls: 'bg-red-100 text-red-700' },
+  kaydedildi: { label: 'Arşive kaydedildi', cls: 'bg-blue-100 text-blue-800' },
+};
+const POLL_MS = 2000;
+
+const joinUrl = (token) => `${window.location.origin}/katil/${token}`;
+const fmtTime = (iso) => { try { return new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch { return ''; } };
+const fmtDate = (iso) => { try { return new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+/** Projeksiyonda tam ad gösterilmez: "Ayşe Kaya" → "Ayşe K." */
+const shortName = (full) => { const p = String(full || '').trim().split(/\s+/); return p.length < 2 ? p[0] || '' : `${p.slice(0, -1).join(' ')} ${p.at(-1).charAt(0).toLocaleUpperCase('tr')}.`; };
+
+function StatusBadge({ status }) {
+  const s = STATUS[status] || STATUS.taslak;
+  return <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${s.cls}`}>
+    {status === 'acik' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}{s.label}
+  </span>;
+}
+
+function useQr(text, size = 640) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    if (!text) return;
+    let alive = true;
+    QRCode.toDataURL(text, { width: size, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0f172a', light: '#ffffff' } })
+      .then(u => alive && setSrc(u)).catch(() => {});
+    return () => { alive = false; };
+  }, [text, size]);
+  return src;
+}
+
+/** Kurayı 2 sn'de bir sorar: sayı, durum ve yeni katılımcılar (sekme gizliyken durur). */
+function useLive(id, enabled = true) {
+  const [count, setCount] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [feed, setFeed] = useState([]);
+  const lastId = useRef(0);
+  useEffect(() => {
+    if (!id || !enabled) return;
+    let alive = true, timer;
+    const tick = async () => {
+      if (!document.hidden) {
+        try {
+          const r = await api.getKuraCanli(id, lastId.current);
+          if (!alive) return;
+          setCount(r.count); setStatus(r.status);
+          if (r.yeni.length) {
+            lastId.current = r.yeni.at(-1).id;
+            setFeed(f => [...r.yeni.slice().reverse(), ...f].slice(0, 60));
+          }
+        } catch { /* ağ hatası: bir sonraki turda tekrar dener */ }
+      }
+      if (alive) timer = setTimeout(tick, POLL_MS);
+    };
+    tick();
+    return () => { alive = false; clearTimeout(timer); };
+  }, [id, enabled]);
+  return { count, status, feed };
+}
+
+/* ═════════════ ANA SAYFA: sekmeler ═════════════ */
+
+export default function AdminHediye() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('sekme') === 'arsiv' ? 'arsiv' : 'kuralar';
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-1 p-1 bg-white border border-gray-200 rounded-xl w-fit" role="tablist">
+        {[['kuralar', 'Kuralar', QrCode], ['arsiv', 'Arşiv', Archive]].map(([k, label, Icon]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setParams(k === 'arsiv' ? { sekme: 'arsiv' } : {})}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${tab === k ? 'bg-red-600 text-white' : 'text-slate-600 hover:bg-gray-100'}`}>
+            <Icon className="w-4 h-4" /> {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'arsiv' ? <AdminRaffles /> : <KuraList />}
+    </div>
+  );
+}
+
+function KuraList() {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [items, setItems] = useState(null);
+  const [form, setForm] = useState({ title: '', prize: '' });
+  const [creating, setCreating] = useState(false);
+
+  useEffect(() => { api.getKuralar().then(setItems).catch(() => { setItems([]); toast('Kuralar yüklenemedi', 'error'); }); }, []);
+
+  const create = async (e) => {
+    e.preventDefault();
+    if (form.title.trim().length < 2) return toast('Kura adı gerekli', 'error');
+    setCreating(true);
+    try { const k = await api.createKura(form); toast('Hediye kurası oluşturuldu'); navigate(`/admin/hediye/${k.id}`); }
+    catch (err) { toast(err.message, 'error'); }
+    finally { setCreating(false); }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-xl font-bold text-slate-800">Hediye Kurası</h1>
+        <p className="text-sm text-slate-500">Etkinlikte QR ile katılım alın, katılımcıları canlı izleyin, kurayı ekranda yapın.</p>
+      </div>
+
+      <form onSubmit={create} className="bg-white rounded-xl border border-gray-200 p-4 grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+        <div>
+          <label htmlFor="hk-title" className="block text-sm font-medium text-slate-700 mb-1">Kura adı *</label>
+          <input id="hk-title" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Örn. Kariyer Günleri 2026 Hediye Kurası" maxLength={120} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+        </div>
+        <div>
+          <label htmlFor="hk-prize" className="block text-sm font-medium text-slate-700 mb-1">Hediye</label>
+          <input id="hk-prize" value={form.prize} onChange={e => setForm(f => ({ ...f, prize: e.target.value }))} placeholder="Örn. Kablosuz kulaklık" maxLength={200} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+        </div>
+        <button disabled={creating} className="flex items-center justify-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white text-sm font-semibold rounded-lg transition">
+          {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Kura oluştur
+        </button>
+        <p className="sm:col-span-3 text-xs text-slate-500">Oluşturunca QR kod ve 4 haneli salon kodu üretilir. Katılım siz açana kadar kapalı kalır. Hediye nakit olamaz; kura etkinlik içinde başlayıp bitmelidir.</p>
+      </form>
+
+      {items === null ? <div className="flex justify-center py-12"><Loader2 className="w-7 h-7 text-red-500 animate-spin" /></div>
+        : items.length === 0 ? <div className="bg-white rounded-xl border border-gray-200 p-10 text-center text-sm text-slate-500">Henüz hediye kurası yok.</div>
+        : (
+          <ul className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
+            {items.map(k => (
+              <li key={k.id}>
+                <Link to={`/admin/hediye/${k.id}`} className="flex items-center gap-4 p-4 hover:bg-gray-50 transition no-underline">
+                  <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center shrink-0"><Gift className="w-5 h-5 text-red-600" /></div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-slate-800 truncate">{k.title}</p>
+                    <p className="text-xs text-slate-500 truncate">{[k.prize, fmtDate(k.created_at)].filter(Boolean).join(' · ')}</p>
+                  </div>
+                  <span className="hidden sm:inline-flex items-center gap-1 text-sm text-slate-600 shrink-0"><Users className="w-4 h-4" />{k.purged_at ? '—' : k.participant_count}</span>
+                  <StatusBadge status={k.status} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+    </div>
+  );
+}
+
+/* ═════════════ KURA AYRINTISI ═════════════ */
+
+export function KuraDetail() {
+  const { id } = useParams();
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const user = useAuth();
+  const toast = useToast();
+  const [kura, setKura] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [confirm, setConfirm] = useState(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [edit, setEdit] = useState({ title: '', prize: '' });
+  const present = params.get('sunum') === '1';
+
+  const load = useCallback(() => api.getKura(id).then(setKura).catch(() => { toast('Kura bulunamadı', 'error'); navigate('/admin/hediye'); }), [id]);
+  const loadRows = useCallback(() => api.getKuraKatilimcilar(id).then(setRows).catch(() => {}), [id]);
+  useEffect(() => { load(); loadRows(); }, [load, loadRows]);
+
+  const live = useLive(id, !!kura && !kura.purged_at);
+  const status = live.status || kura?.status;
+  const count = live.count ?? kura?.participant_count ?? 0;
+
+  // Liste, sayı değiştikçe en fazla 4 sn'de bir yenilenir
+  const lastRowsLoad = useRef(0);
+  useEffect(() => {
+    if (live.count == null || live.count === rows.length) return;
+    const wait = Math.max(0, 4000 - (Date.now() - lastRowsLoad.current));
+    const t = setTimeout(() => { lastRowsLoad.current = Date.now(); loadRows(); }, wait);
+    return () => clearTimeout(t);
+  }, [live.count, rows.length, loadRows]);
+  useEffect(() => { if (live.status && kura && live.status !== kura.status) load(); }, [live.status]);
+
+  const url = kura ? joinUrl(kura.token) : '';
+  const qr = useQr(url, 720);
+  const drawn = ['cekildi', 'kaydedildi'].includes(status);
+
+  const setDurum = async (s) => {
+    setBusy(true);
+    try { const k = await api.setKuraDurum(id, s); setKura(prev => ({ ...prev, ...k })); toast(s === 'acik' ? 'Katılım açıldı' : 'Katılım kapatıldı'); }
+    catch (err) { toast(err.message, 'error'); }
+    finally { setBusy(false); }
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { toast('Kopyalanamadı', 'error'); } };
+  const downloadQr = () => { const a = document.createElement('a'); a.href = qr; a.download = `hediye-kurasi-${id}-qr.png`; a.click(); };
+  const openWindow = () => window.open(`/admin/hediye/${id}?sunum=1`, `hediye-sunum-${id}`, 'popup,width=1280,height=800');
+
+  const doConfirm = async () => {
+    const c = confirm; setConfirm(null);
+    try {
+      if (c.type === 'row') { await api.deleteKuraKatilimci(id, c.row.id); toast('Katılımcı silindi'); loadRows(); }
+      if (c.type === 'kura') { await api.deleteKura(id); toast('Kura silindi'); navigate('/admin/hediye'); }
+    } catch (err) { toast(err.message, 'error'); }
+  };
+  const saveEdit = async () => {
+    try { const k = await api.updateKura(id, edit); setKura(prev => ({ ...prev, ...k })); setEditOpen(false); toast('Güncellendi'); }
+    catch (err) { toast(err.message, 'error'); }
+  };
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLocaleLowerCase('tr');
+    return q ? rows.filter(r => `${r.full_name} ${r.student_no} ${r.department}`.toLocaleLowerCase('tr').includes(q)) : rows;
+  }, [rows, search]);
+
+  if (!kura) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 text-red-500 animate-spin" /></div>;
+  if (present) return <Presentation kura={kura} status={status} count={count} feed={live.feed} qr={qr} onClose={() => setParams({})} />;
+
+  return (
+    <div className="space-y-4">
+      <Link to="/admin/hediye" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800 no-underline"><ArrowLeft className="w-4 h-4" /> Kuralar</Link>
+
+      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-xl font-bold text-slate-800">{kura.title}</h1>
+            <StatusBadge status={status} />
+          </div>
+          <p className="text-sm text-slate-500 mt-0.5">{kura.prize ? <>Hediye: <strong className="text-slate-700">{kura.prize}</strong></> : 'Hediye belirtilmedi'}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {!drawn && <button onClick={() => { setEdit({ title: kura.title, prize: kura.prize || '' }); setEditOpen(true); }} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-slate-700 hover:bg-gray-50"><Pencil className="w-4 h-4" /> Düzenle</button>}
+          {!drawn && !kura.purged_at && (status === 'acik'
+            ? <button disabled={busy} onClick={() => setDurum('kapali')} className="flex items-center gap-2 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-semibold"><Lock className="w-4 h-4" /> Katılımı kapat</button>
+            : <button disabled={busy} onClick={() => setDurum('acik')} className="flex items-center gap-2 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold"><Unlock className="w-4 h-4" /> Katılımı aç</button>)}
+          <button disabled title="Aşama 4'te eklenecek" className="flex items-center gap-2 px-3 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold opacity-40 cursor-not-allowed"><Dice5 className="w-4 h-4" /> Kurayı çek</button>
+          {['admin', 'koordinator'].includes(user.role) && <button onClick={() => setConfirm({ type: 'kura' })} className="p-2 border border-gray-200 rounded-lg text-red-600 hover:bg-red-50" title="Kurayı sil" aria-label="Kurayı sil"><Trash2 className="w-4 h-4" /></button>}
+        </div>
+      </div>
+
+      {status === 'acik' && kura.opened_at && <p className="text-xs text-slate-500">Katılım {fmtDate(kura.opened_at)} itibarıyla açık; {kura.katilim_saat} saat sonra kendiliğinden kapanır.</p>}
+      {kura.purged_at && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Bu kuranın katılımcı kayıtları saklama süresi (30 gün) dolduğu için silindi.</p>}
+
+      <div className="grid lg:grid-cols-[minmax(0,340px)_1fr] gap-4">
+        {/* QR + salon kodu */}
+        <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-4">
+          <div className="aspect-square rounded-lg border border-gray-100 flex items-center justify-center bg-white">
+            {qr ? <img src={qr} alt="Katılım QR kodu" className="w-full h-full object-contain" /> : <Loader2 className="w-6 h-6 text-slate-300 animate-spin" />}
+          </div>
+          <div className="text-center">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Salon kodu</p>
+            <p className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] text-4xl font-extrabold tracking-[0.3em] text-slate-900 mt-1">{kura.room_code}</p>
+          </div>
+          <div className="flex gap-2">
+            <input readOnly value={url} aria-label="Katılım bağlantısı" className="flex-1 min-w-0 px-2 py-1.5 border border-gray-200 rounded-lg text-xs text-slate-600 bg-gray-50" onFocus={e => e.target.select()} />
+            <button onClick={copy} className="px-2.5 border border-gray-200 rounded-lg text-slate-600 hover:bg-gray-50" title="Bağlantıyı kopyala" aria-label="Bağlantıyı kopyala">{copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}</button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => setParams({ sunum: '1' })} className="flex items-center justify-center gap-2 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold"><Maximize2 className="w-4 h-4" /> Sunum ekranı</button>
+            <button onClick={openWindow} className="flex items-center justify-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-slate-700 hover:bg-gray-50" title="Projeksiyondaki ikinci ekrana taşımak için"><Monitor className="w-4 h-4" /> Yeni pencere</button>
+            <button onClick={downloadQr} disabled={!qr} className="col-span-2 flex items-center justify-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-slate-700 hover:bg-gray-50"><Download className="w-4 h-4" /> QR'ı indir (afiş için)</button>
+          </div>
+          <p className="text-xs text-slate-500 leading-relaxed">Bağlantıyı sosyal medyada paylaşmayın: kura yalnızca salondakiler arasında yapılmalı. Salon kodunu yalnızca salondaki ekranda gösterin.</p>
+        </div>
+
+        {/* Canlı sayaç + katılımcılar */}
+        <div className="space-y-4 min-w-0">
+          <div className="grid sm:grid-cols-[auto_1fr] gap-4">
+            <div className="bg-white rounded-xl border border-gray-200 p-5 sm:min-w-[200px]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                {status === 'acik' && <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />} Katılımcı
+              </p>
+              <p className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] text-5xl font-extrabold text-slate-900 mt-2 tabular-nums">{kura.purged_at ? '—' : count}</p>
+              <p className="text-xs text-slate-500 mt-1">2 saniyede bir güncellenir</p>
+            </div>
+            <div className="bg-white rounded-xl border border-gray-200 p-4 min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Son katılanlar</p>
+              {live.feed.length === 0 ? <p className="text-sm text-slate-500 py-3">{status === 'acik' ? 'İlk katılımcı bekleniyor…' : 'Katılım açıldığında burada görünür.'}</p> : (
+                <ul className="space-y-1 max-h-32 overflow-y-auto">
+                  {live.feed.slice(0, 12).map(f => (
+                    <li key={f.id} className="flex items-center justify-between gap-2 text-sm">
+                      <span className="truncate text-slate-800">{f.full_name} <span className="text-slate-500">· {f.department}</span></span>
+                      <span className="text-xs text-slate-500 shrink-0 tabular-nums">{fmtTime(f.created_at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border border-gray-200">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 border-b border-gray-100">
+              <p className="font-semibold text-slate-800 text-sm">Katılımcılar <span className="text-slate-500 font-normal">({rows.length})</span></p>
+              <div className="flex gap-2">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Ad, numara, bölüm" aria-label="Katılımcı ara" className="pl-8 pr-2 py-1.5 border border-gray-200 rounded-lg text-sm w-48 focus:outline-none focus:ring-2 focus:ring-red-500" />
+                </div>
+                <button onClick={() => { lastRowsLoad.current = Date.now(); loadRows(); }} className="p-2 border border-gray-200 rounded-lg text-slate-600 hover:bg-gray-50" title="Listeyi yenile" aria-label="Listeyi yenile"><RefreshCw className="w-4 h-4" /></button>
+              </div>
+            </div>
+            <div className="max-h-[420px] overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-gray-50 text-xs text-slate-600">
+                  <tr><th className="text-left px-3 py-2 font-semibold">#</th><th className="text-left px-3 py-2 font-semibold">Ad soyad</th><th className="text-left px-3 py-2 font-semibold">Öğrenci no</th><th className="text-left px-3 py-2 font-semibold hidden md:table-cell">Bölüm</th><th className="text-left px-3 py-2 font-semibold hidden sm:table-cell">Saat</th><th className="px-3 py-2"><span className="sr-only">İşlem</span></th></tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {filtered.map((r) => (
+                    <tr key={r.id} className="hover:bg-gray-50">
+                      <td className="px-3 py-2 text-slate-500 tabular-nums">{rows.indexOf(r) + 1}</td>
+                      <td className="px-3 py-2 text-slate-800">{r.full_name}{r.publish_ok ? '' : <span className="ml-1.5 text-xs text-slate-500" title="Ad yayın onayı yok: arşivde soyadı kısaltılır">(kısaltılır)</span>}</td>
+                      <td className="px-3 py-2 text-slate-700 tabular-nums">{r.student_no}</td>
+                      <td className="px-3 py-2 text-slate-700 hidden md:table-cell">{r.department}</td>
+                      <td className="px-3 py-2 text-slate-500 hidden sm:table-cell tabular-nums">{fmtTime(r.created_at)}</td>
+                      <td className="px-3 py-2 text-right">{!drawn && <button onClick={() => setConfirm({ type: 'row', row: r })} className="p-1.5 rounded-md text-red-600 hover:bg-red-50" title="Kaydı sil" aria-label={`${r.full_name} kaydını sil`}><Trash2 className="w-4 h-4" /></button>}</td>
+                    </tr>
+                  ))}
+                  {filtered.length === 0 && <tr><td colSpan={6} className="px-3 py-8 text-center text-slate-500">{rows.length ? 'Aramaya uyan katılımcı yok.' : 'Henüz katılımcı yok.'}</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Kurayı düzenle">
+        <div className="space-y-4">
+          <div><label htmlFor="hk-e-title" className="block text-sm font-medium text-slate-700 mb-1">Kura adı</label><input id="hk-e-title" value={edit.title} onChange={e => setEdit(v => ({ ...v, title: e.target.value }))} maxLength={120} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" /></div>
+          <div><label htmlFor="hk-e-prize" className="block text-sm font-medium text-slate-700 mb-1">Hediye</label><input id="hk-e-prize" value={edit.prize} onChange={e => setEdit(v => ({ ...v, prize: e.target.value }))} maxLength={200} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" /></div>
+          <div className="flex justify-end gap-2"><button onClick={() => setEditOpen(false)} className="px-4 py-2 text-sm text-slate-600 hover:bg-gray-100 rounded-lg">İptal</button><button onClick={saveEdit} className="px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg">Kaydet</button></div>
+        </div>
+      </Modal>
+      <ConfirmDialog open={!!confirm} title={confirm?.type === 'kura' ? 'Kurayı sil' : 'Katılımcıyı sil'}
+        message={confirm?.type === 'kura' ? 'Kura ve bütün katılımcı kayıtları silinecek. Arşive kaydedilmiş sonuç kalır.' : `${confirm?.row?.full_name} (${confirm?.row?.student_no}) kuradan çıkarılacak.`}
+        onConfirm={doConfirm} onCancel={() => setConfirm(null)} />
+    </div>
+  );
+}
+
+/* ═════════════ SUNUM EKRANI (projeksiyon) ═════════════ */
+
+function Presentation({ kura, status, count, feed, qr, onClose }) {
+  const ref = useRef(null);
+  const [bump, setBump] = useState(false);
+  const prev = useRef(count);
+  useEffect(() => {
+    if (count !== prev.current) { prev.current = count; setBump(true); const t = setTimeout(() => setBump(false), 350); return () => clearTimeout(t); }
+  }, [count]);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement) onClose(); if (e.key === 'f' || e.key === 'F') toggleFs(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const toggleFs = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else ref.current?.requestFullscreen?.().catch(() => {}); };
+  const open = status === 'acik';
+
+  return (
+    <div ref={ref} className="fixed inset-0 z-[100] bg-slate-950 text-white overflow-hidden flex flex-col" style={{ fontFamily: "'DM Sans', system-ui, sans-serif" }}>
+      <div className="absolute -top-40 -right-40 w-[40rem] h-[40rem] rounded-full bg-red-600/25 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-48 -left-40 w-[36rem] h-[36rem] rounded-full bg-red-700/15 blur-3xl pointer-events-none" />
+
+      <div className="relative flex items-center justify-between px-[3vw] pt-[2.5vh]">
+        <div className="flex items-center gap-3">
+          <img src="/assets/logo_gkt.png" alt="" className="w-[3.2vw] min-w-10 h-auto" />
+          <div className="leading-tight"><p className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-bold text-[1.4vw]">Akdeniz GKT</p><p className="text-white/60 text-[0.95vw]">Girişimcilik ve Kariyer Topluluğu</p></div>
+        </div>
+        <div className="flex gap-2 opacity-40 hover:opacity-100 transition">
+          <button onClick={toggleFs} className="p-2 rounded-lg hover:bg-white/10" title="Tam ekran (F)" aria-label="Tam ekran"><Maximize2 className="w-5 h-5" /></button>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-white/10" title="Kapat (Esc)" aria-label="Sunumu kapat"><X className="w-5 h-5" /></button>
+        </div>
+      </div>
+
+      <div className="relative flex-1 grid grid-cols-[auto_1fr] items-center gap-[4vw] px-[5vw] pb-[4vh]">
+        <div className="bg-white rounded-[2vw] p-[1.6vw] shadow-2xl shadow-black/60">
+          {qr && open ? <img src={qr} alt="Katılım QR kodu" className="block w-[min(62vh,40vw)] h-[min(62vh,40vw)]" />
+            : <div className="w-[min(62vh,40vw)] h-[min(62vh,40vw)] flex flex-col items-center justify-center text-slate-400 gap-3"><Lock className="w-[5vw] h-[5vw]" /><p className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-bold text-[1.6vw] text-slate-500">{status === 'taslak' ? 'Katılım birazdan açılacak' : 'Katılım kapandı'}</p></div>}
+        </div>
+
+        <div className="min-w-0">
+          <p className="inline-flex items-center gap-2 px-[1vw] py-[0.5vh] rounded-full bg-red-600 font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-bold uppercase tracking-wider text-[1vw]"><Gift className="w-[1.2vw] h-[1.2vw]" /> Hediye Kurası</p>
+          <h1 className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-extrabold leading-[1.05] text-[3.6vw] mt-[2vh]">{kura.title}</h1>
+          {kura.prize && <p className="text-white/80 text-[1.7vw] mt-[1vh]">Hediye: <strong className="text-white">{kura.prize}</strong></p>}
+
+          <div className="mt-[4vh] flex items-end gap-[4vw] flex-wrap">
+            <div>
+              <p className="text-white/60 uppercase tracking-[0.2em] text-[1vw] font-semibold">Salon kodu</p>
+              <p className="font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-extrabold text-[6vw] leading-none tracking-[0.18em] mt-[1vh] text-red-400">{kura.room_code}</p>
+            </div>
+            <div>
+              <p className="text-white/60 uppercase tracking-[0.2em] text-[1vw] font-semibold flex items-center gap-2">{open && <span className="w-[0.7vw] h-[0.7vw] rounded-full bg-emerald-400 animate-pulse" />} Katılımcı</p>
+              <p className={`font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-extrabold text-[6vw] leading-none mt-[1vh] tabular-nums transition-transform duration-300 ${bump ? 'scale-110 text-emerald-300' : ''}`}>{count}</p>
+            </div>
+          </div>
+
+          <ol className="mt-[4vh] flex gap-[2vw] text-white/80 text-[1.25vw]">
+            {['QR kodu okut', 'Formu doldur', 'Salon kodunu gir'].map((s, i) => (
+              <li key={s} className="flex items-center gap-[0.6vw]"><span className="w-[2vw] h-[2vw] rounded-full bg-white/10 flex items-center justify-center font-['Plus_Jakarta_Sans',system-ui,sans-serif] font-bold text-[1vw]">{i + 1}</span>{s}</li>
+            ))}
+          </ol>
+
+          <div className="mt-[4vh] h-[6vh] overflow-hidden" aria-live="polite">
+            <div className="flex gap-[1vw] flex-nowrap">
+              {feed.slice(0, 6).map((f, i) => (
+                <span key={f.id} className="shrink-0 px-[1vw] py-[0.6vh] rounded-full bg-white/10 text-[1.1vw] font-semibold whitespace-nowrap" style={{ opacity: 1 - i * 0.13 }}>{shortName(f.full_name)}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      <p className="relative text-center text-white/50 text-[0.9vw] pb-[2vh]">Hediyeler nakit değildir. Kura bu etkinlikte, yalnızca katılımcılar arasında yapılır.</p>
+    </div>
+  );
+}

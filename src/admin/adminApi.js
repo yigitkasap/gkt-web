@@ -144,6 +144,35 @@ export const api = {
     return request(`${API}/clubcard/period`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ period }) });
   },
 
+  // Hediye kurası (QR katılım + kura)
+  getKuralar: () => {
+    if (isDemoMode()) return Promise.resolve([]);
+    return request(`${API}/hediye-kurasi`, { headers: authHeaders() });
+  },
+  createKura: (data) => {
+    if (isDemoMode()) throw new Error(DEMO_WRITE_ERROR);
+    return request(`${API}/hediye-kurasi`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(data) });
+  },
+  getKura: (id) => request(`${API}/hediye-kurasi/${id}`, { headers: authHeaders() }),
+  updateKura: (id, data) => {
+    if (isDemoMode()) throw new Error(DEMO_WRITE_ERROR);
+    return request(`${API}/hediye-kurasi/${id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(data) });
+  },
+  deleteKura: (id) => {
+    if (isDemoMode()) throw new Error(DEMO_WRITE_ERROR);
+    return request(`${API}/hediye-kurasi/${id}`, { method: 'DELETE', headers: authHeaders() });
+  },
+  setKuraDurum: (id, status) => {
+    if (isDemoMode()) throw new Error(DEMO_WRITE_ERROR);
+    return request(`${API}/hediye-kurasi/${id}/durum`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ status }) });
+  },
+  getKuraCanli: (id, after = 0) => request(`${API}/hediye-kurasi/${id}/canli?after=${after}`, { headers: authHeaders() }),
+  getKuraKatilimcilar: (id) => request(`${API}/hediye-kurasi/${id}/katilimcilar`, { headers: authHeaders() }),
+  deleteKuraKatilimci: (id, eid) => {
+    if (isDemoMode()) throw new Error(DEMO_WRITE_ERROR);
+    return request(`${API}/hediye-kurasi/${id}/katilimcilar/${eid}`, { method: 'DELETE', headers: authHeaders() });
+  },
+
   // Sponsors
   getSponsors: () => {
     if (isDemoMode()) return Promise.resolve(demoSponsors);

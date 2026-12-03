@@ -11,6 +11,7 @@ import AdminTeam from './AdminTeam';
 import AdminEvents from './AdminEvents';
 import AdminBlog from './AdminBlog';
 import AdminSponsors from './AdminSponsors';
+import AdminHediye, { KuraDetail } from './AdminHediye';
 import AdminClubcard from './AdminClubcard';
 import AdminMessages from './AdminMessages';
 import AdminSettings from './AdminSettings';
@@ -19,7 +20,6 @@ import AdminActivities from './AdminActivities';
 import AdminUsers from './AdminUsers';
 import AdminUGZ from './AdminUGZ';
 import AdminMedia from './AdminMedia';
-import AdminRaffles from './AdminRaffles';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -160,7 +160,7 @@ const MENU = [
   { divider: true, group: 'other-start' },
   { path: '/admin/milestones', label: 'Tarihçe', icon: Clock, group: 'other' },
   { path: '/admin/activities', label: 'Aktiviteler', icon: Target, group: 'other' },
-  { path: '/admin/raffles', label: 'Çekiliş', icon: Gift, group: 'other' },
+  { path: '/admin/hediye', label: 'Hediye Kurası', icon: Gift, group: 'other' },
   { divider: true, adminOnly: true, group: 'admin-start' },
   { path: '/admin/settings', label: 'Site Ayarları', icon: Settings, adminOnly: true, group: 'admin' },
   { path: '/admin/users', label: 'Kullanıcılar', icon: UserCog, adminOnly: true, group: 'admin' },
@@ -178,7 +178,7 @@ const BREADCRUMBS = {
   '/admin/messages': ['Dashboard', 'Mesajlar'],
   '/admin/milestones': ['Dashboard', 'Tarihçe'],
   '/admin/activities': ['Dashboard', 'Aktiviteler'],
-  '/admin/raffles': ['Dashboard', 'Çekiliş'],
+  '/admin/hediye': ['Dashboard', 'Hediye Kurası'],
   '/admin/settings': ['Dashboard', 'Site Ayarları'],
   '/admin/users': ['Dashboard', 'Kullanıcılar'],
 };
@@ -216,7 +216,7 @@ function AdminLayout() {
     navigate('/admin/login');
   };
 
-  const crumbs = BREADCRUMBS[location.pathname] || ['Dashboard'];
+  const crumbs = BREADCRUMBS[location.pathname] || (location.pathname.startsWith('/admin/hediye/') ? ['Dashboard', 'Hediye Kurası', 'Kura'] : ['Dashboard']);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-slate-900"><div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" /></div>;
   if (!user) return <Navigate to="/admin/login" replace />;
@@ -368,7 +368,9 @@ function AdminLayout() {
                 <Route path="messages" element={<AdminMessages />} />
                 <Route path="milestones" element={<AdminMilestones />} />
                 <Route path="activities" element={<AdminActivities />} />
-                <Route path="raffles" element={<AdminRaffles />} />
+                <Route path="hediye" element={<AdminHediye />} />
+                <Route path="hediye/:id" element={<KuraDetail />} />
+                <Route path="raffles" element={<Navigate to="/admin/hediye?sekme=arsiv" replace />} />
                 {user.role === 'admin' && <Route path="settings" element={<AdminSettings />} />}
                 {user.role === 'admin' && <Route path="users" element={<AdminUsers />} />}
               </Routes>

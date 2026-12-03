@@ -31,7 +31,7 @@ const SPONSOR_TIERS = [
   { value: 'altin', label: 'Altın Sponsor' },
   { value: 'gumus', label: 'Gümüş Sponsor' },
   { value: 'logo', label: 'Logo Sponsor' },
-  { value: 'cekilis', label: 'Çekiliş Sponsor' },
+  { value: 'cekilis', label: 'Hediye Sponsoru' },
   { value: 'iletisim', label: 'İletişim Sponsor' },
   { value: 'medya', label: 'Medya Sponsor' },
   { value: 'konaklama', label: 'Konaklama Sponsor' },

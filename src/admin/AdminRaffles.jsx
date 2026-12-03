@@ -50,11 +50,11 @@ export default function AdminRaffles() {
   const openEdit = (m) => { setEditing(m.id); setForm({ ...m }); setModalOpen(true); };
 
   const handleSave = async () => {
-    if (!form.name.trim()) return toast('Çekiliş adı gerekli', 'error');
+    if (!form.name.trim()) return toast('Kayıt adı gerekli', 'error');
     setSaving(true);
     try {
-      if (editing) { await api.updateRaffle(editing, form); toast('Çekiliş güncellendi'); }
-      else { await api.createRaffle(form); toast('Çekiliş eklendi'); }
+      if (editing) { await api.updateRaffle(editing, form); toast('Kayıt güncellendi'); }
+      else { await api.createRaffle(form); toast('Kayıt eklendi'); }
       setModalOpen(false);
       load();
     } catch (err) { toast(err.message, 'error'); }
@@ -64,7 +64,7 @@ export default function AdminRaffles() {
   const handleDelete = async () => {
     try {
       await api.deleteRaffle(confirm.id);
-      toast('Çekiliş silindi');
+      toast('Kayıt silindi');
       setConfirm({ open: false, id: null });
       load();
     } catch (err) { toast(err.message, 'error'); }
@@ -77,7 +77,7 @@ export default function AdminRaffles() {
     try {
       await api.updateSetting('raffles_page_active', next ? 'true' : 'false');
       setPageActive(next);
-      toast(next ? 'Çekiliş sayfası açıldı' : 'Çekiliş sayfası kapatıldı');
+      toast(next ? 'Hediye arşivi sayfası açıldı' : 'Hediye arşivi sayfası kapatıldı');
     } catch (err) { toast(err.message, 'error'); }
     finally { setToggling(false); }
   };
@@ -92,12 +92,12 @@ export default function AdminRaffles() {
             <Gift className="w-5 h-5 text-red-500" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-800">Çekiliş</h1>
-            <p className="text-xs text-slate-400">Çekiliş adı, ödülü ve kazananını yönet</p>
+            <h1 className="text-xl font-bold text-slate-800">Hediye Arşivi</h1>
+            <p className="text-xs text-slate-400">Sitede görünen hediye kurası sonuçları. QR ile yapılan kuralar kaydedilince buraya düşer.</p>
           </div>
         </div>
         <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition">
-          <Plus className="w-4 h-4" /> Yeni Çekiliş
+          <Plus className="w-4 h-4" /> Elle kayıt ekle
         </button>
       </div>
 
@@ -106,7 +106,7 @@ export default function AdminRaffles() {
         <div>
           <div className="flex items-center gap-2">
             {pageActive ? <Eye className="w-4 h-4 text-emerald-500" /> : <EyeOff className="w-4 h-4 text-slate-400" />}
-            <span className="text-sm font-medium text-slate-700">Çekiliş sayfası {pageActive ? 'aktif' : 'kapalı'}</span>
+            <span className="text-sm font-medium text-slate-700">Hediye arşivi sayfası {pageActive ? 'aktif' : 'kapalı'}</span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
             {pageActive
@@ -127,8 +127,8 @@ export default function AdminRaffles() {
 
       {items.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
-          <p className="text-slate-400">Henüz çekiliş eklenmedi</p>
-          <button onClick={openNew} className="mt-3 text-sm text-red-500 hover:text-red-600 font-medium">+ İlk çekilişi ekle</button>
+          <p className="text-slate-400">Henüz kayıt yok</p>
+          <button onClick={openNew} className="mt-3 text-sm text-red-500 hover:text-red-600 font-medium">+ İlk kaydı ekle</button>
         </div>
       ) : (
         <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
@@ -136,8 +136,8 @@ export default function AdminRaffles() {
             <thead>
               <tr className="border-b border-gray-200 bg-gray-50">
                 <th className="text-left px-2 sm:px-4 py-3 font-semibold text-slate-600 w-12 sm:w-auto">Sıra</th>
-                <th className="text-left px-2 sm:px-4 py-3 font-semibold text-slate-600">Çekiliş</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 hidden md:table-cell">Ödül</th>
+                <th className="text-left px-2 sm:px-4 py-3 font-semibold text-slate-600">Kura</th>
+                <th className="text-left px-4 py-3 font-semibold text-slate-600 hidden md:table-cell">Hediye</th>
                 <th className="text-left px-4 py-3 font-semibold text-slate-600 hidden sm:table-cell">Kazanan</th>
                 <th className="text-left px-4 py-3 font-semibold text-slate-600 hidden lg:table-cell">Tarih</th>
                 <th className="text-left px-4 py-3 font-semibold text-slate-600 hidden md:table-cell">Görünür</th>
@@ -192,7 +192,7 @@ export default function AdminRaffles() {
                   </td>
                   <td className="px-2 sm:px-4 py-3 text-right align-top">
                     <div className="flex items-center justify-end gap-0.5 sm:gap-1">
-                      <button onClick={() => setDrawingFor(m)} className="p-1.5 hover:bg-amber-50 rounded-lg text-amber-600 transition" title="Çekiliş çek"><Dice5 className="w-4 h-4" /></button>
+                      <button onClick={() => setDrawingFor(m)} className="p-1.5 hover:bg-amber-50 rounded-lg text-amber-600 transition" title="Listeden kura çek"><Dice5 className="w-4 h-4" /></button>
                       <button onClick={() => openEdit(m)} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-500 transition"><Pencil className="w-4 h-4" /></button>
                       {user.role === 'admin' && <button onClick={() => setConfirm({ open: true, id: m.id })} className="p-1.5 hover:bg-red-50 rounded-lg text-red-500 transition"><Trash2 className="w-4 h-4" /></button>}
                     </div>
@@ -204,14 +204,14 @@ export default function AdminRaffles() {
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Çekilişi Düzenle' : 'Yeni Çekiliş'}>
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Kaydı Düzenle' : 'Yeni Kayıt'}>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Çekiliş Adı *</label>
-            <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Örn: Bahar Dönemi Çekilişi" className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+            <label className="block text-sm font-medium text-slate-700 mb-1">Kura adı *</label>
+            <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Örn. Bahar Şenliği Hediye Kurası" className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Ödül</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Hediye</label>
             <input value={form.prize} onChange={e => setForm(f => ({ ...f, prize: e.target.value }))} placeholder="Örn: Bluetooth Kulaklık" className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
           </div>
           <div>
@@ -249,7 +249,7 @@ export default function AdminRaffles() {
               </label>
               {form.image_path && <button type="button" onClick={() => setForm(f => ({ ...f, image_path: '' }))} className="text-xs text-red-500 hover:text-red-600">Kaldır</button>}
             </div>
-            <p className="text-[10px] text-slate-400 mt-1">Çekiliş kapağı veya ödül görseli. Önerilen: 800x600px.</p>
+            <p className="text-[10px] text-slate-400 mt-1">Hediye görseli. Önerilen: 800x600px.</p>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -275,7 +275,7 @@ export default function AdminRaffles() {
         </div>
       </Modal>
 
-      <ConfirmDialog open={confirm.open} title="Çekilişi Sil" message="Bu çekilişi silmek istediğinize emin misiniz?" onConfirm={handleDelete} onCancel={() => setConfirm({ open: false, id: null })} />
+      <ConfirmDialog open={confirm.open} title="Kaydı sil" message="Bu kayıt arşivden silinecek. Emin misiniz?" onConfirm={handleDelete} onCancel={() => setConfirm({ open: false, id: null })} />
 
       <MediaPicker open={pickerOpen} onClose={() => setPickerOpen(false)} onSelect={p => setForm(f => ({ ...f, image_path: p }))} currentPath={form.image_path} />
 
