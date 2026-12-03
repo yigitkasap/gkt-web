@@ -1,4 +1,4 @@
-import initSqlJs from 'sql.js/dist/sql-asm.js';
+import { createRequire } from 'module';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -8,25 +8,95 @@ import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'database.sqlite');
 
-// Initialize sql.js (top-level await — ESM required)
-const SQL = await initSqlJs();
+/* ═══════ sql.js MOTORU ═══════
+   sql-asm derlemesinin belleği sabittir ve Database.export() her çağrıda bellek sızdırır
+   (bu şemayla ~128 KB; 127. export'ta "Aborted(OOM)" ve veritabanı bozulur — Aralık 2026 testleri).
+   Önlem:
+     1) Yazmalar biriktirilir, diske en fazla SAVE_DELAY_MS'de bir yazılır (saveDb).
+     2) RECYCLE_AFTER export'tan sonra veritabanı yeni bir motor örneğine taşınır; eski örneğin
+        belleği çöpe gider. Taşıma eşzamanlıdır (araya yazma giremez).
+     3) Dosya önce .tmp'ye yazılıp yeniden adlandırılır; export hata verirse diske yazılmaz,
+        veritabanı son sağlam dosyadan geri yüklenir. */
+const require = createRequire(import.meta.url);
+const SQL_PATH = require.resolve('sql.js/dist/sql-asm.js');
+const SAVE_DELAY_MS = 1000;
+const RECYCLE_AFTER = 40;
 
-let sqlDb;
-if (fs.existsSync(DB_PATH)) {
-  const buffer = fs.readFileSync(DB_PATH);
-  sqlDb = new SQL.Database(buffer);
-} else {
-  sqlDb = new SQL.Database();
+/** Her çağrıda ayrı belleği olan yeni bir sql.js örneği (modül önbelleği temizlenerek). */
+function loadEngine() {
+  delete require.cache[SQL_PATH];
+  return require(SQL_PATH)();
+}
+
+let SQL = await loadEngine();
+let spare = loadEngine();          // bir sonraki taşıma için önceden ısınan yedek motor
+let spareReady = null;
+spare.then(s => { spareReady = s; });
+
+const openDb = (S, data) => {
+  const d = data ? new S.Database(data) : new S.Database();
+  try { d.exec('PRAGMA foreign_keys = ON'); } catch {}
+  return d;
+};
+
+let sqlDb = fs.existsSync(DB_PATH) ? openDb(SQL, fs.readFileSync(DB_PATH)) : openDb(SQL);
+let exportCount = 0;
+
+/** Veriyi yeni motora taşır (eşzamanlı). Yedek motor hazır değilse bir sonraki fırsata bırakır. */
+function recycle(data) {
+  if (!spareReady) return false;
+  const next = openDb(spareReady, data);
+  try { sqlDb.close(); } catch {}
+  sqlDb = next;
+  SQL = spareReady;
+  spareReady = null;
+  exportCount = 0;
+  spare = loadEngine();
+  spare.then(s => { spareReady = s; });
+  return true;
+}
+
+function writeFileAtomic(data) {
+  const tmp = DB_PATH + '.tmp';
+  fs.writeFileSync(tmp, Buffer.from(data));
+  fs.renameSync(tmp, DB_PATH);
 }
 
 // ═══════ PERSISTENCE ═══════
 
-export function saveDb() {
-  if (sqlDb) {
-    const data = sqlDb.export();
-    fs.writeFileSync(DB_PATH, Buffer.from(data));
+let saveTimer = null;
+let dirty = false;
+
+/** Bekleyen değişiklikleri hemen diske yazar. */
+export function flushDb() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  if (!dirty || !sqlDb) return;
+  let data;
+  try {
+    data = sqlDb.export();
+    exportCount++;
+  } catch (e) {
+    // Motor belleği tükendi: bozuk veriyi diske yazma, son sağlam dosyadan geri yükle.
+    console.error('[db] export başarısız, son kayıttan geri yükleniyor:', e.message);
+    dirty = false;
+    if (!recycle(fs.existsSync(DB_PATH) ? fs.readFileSync(DB_PATH) : undefined)) {
+      SQL = null; throw e;
+    }
+    return;
   }
+  writeFileAtomic(data);
+  dirty = false;
+  if (exportCount >= RECYCLE_AFTER) recycle(data);
 }
+
+/** Değişikliği işaretler; diske yazma SAVE_DELAY_MS içinde toplu yapılır. */
+export function saveDb() {
+  dirty = true;
+  if (!saveTimer) saveTimer = setTimeout(() => { saveTimer = null; try { flushDb(); } catch (e) { console.error('[db] kaydetme hatası:', e.message); } }, SAVE_DELAY_MS);
+}
+
+for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { try { flushDb(); } catch {} process.exit(0); });
+process.once('beforeExit', () => { try { flushDb(); } catch {} });
 
 // ═══════ better-sqlite3 COMPAT WRAPPER ═══════
 
@@ -87,12 +157,11 @@ const db = {
       }
     };
   },
-  close: () => { saveDb(); sqlDb.close(); }
+  close: () => { dirty = true; flushDb(); sqlDb.close(); }
 };
 
 // ═══════ PRAGMAS ═══════
 
-db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
 // ═══════ CREATE TABLES ═══════
