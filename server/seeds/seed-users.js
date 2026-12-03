@@ -13,8 +13,8 @@ import db from '../db.js';
 const users = [
   { username: "medya-koord", role: "koordinator", department: "Medya ve IT", display_name: "Medya Koordinatör" },
   { username: "medya-direktor", role: "direktor", department: "Medya ve IT", display_name: "Medya Direktör" },
-  { username: "etkinlik-koord", role: "koordinator", department: "Etkinlik ve Organizasyon", display_name: "Etkinlik Koordinatör" },
-  { username: "etkinlik-direktor", role: "direktor", department: "Etkinlik ve Organizasyon", display_name: "Etkinlik Direktör" },
+  { username: "etkinlik-koord", role: "koordinator", department: "Etkinlik ve Org.", display_name: "Etkinlik Koordinatör" },
+  { username: "etkinlik-direktor", role: "direktor", department: "Etkinlik ve Org.", display_name: "Etkinlik Direktör" },
   { username: "kurumsal-koord", role: "koordinator", department: "Kurumsal İlişkiler", display_name: "Kurumsal Koordinatör" },
   { username: "kurumsal-direktor", role: "direktor", department: "Kurumsal İlişkiler", display_name: "Kurumsal Direktör" },
   { username: "uye-koord", role: "koordinator", department: "Üye İlişkileri", display_name: "Üye İlişkileri Koordinatör" },

@@ -4,7 +4,7 @@ export const demoTeam = [
   { id: 2, name: "Örnek Genel Koordinatör", role_title: "Genel Koordinatör", department: "Yönetim Kurulu", email: "", phone: "", image_path: "/assets/rabia_ozturk.png", sort_order: 2, is_board: 1 },
   { id: 3, name: "Örnek Başkan Yardımcısı", role_title: "Başkan Yardımcısı", department: "Yönetim Kurulu", email: "", phone: "", image_path: "/assets/elif_sude_mizrak.png", sort_order: 3, is_board: 1 },
   { id: 4, name: "Örnek Koordinatör", role_title: "Medya ve IT Koordinatörü", department: "Medya ve IT", email: "", phone: "", image_path: "/assets/melih_demir.png", sort_order: 9, is_board: 0 },
-  { id: 5, name: "Örnek Koordinatör 2", role_title: "Etkinlik ve Org. Koordinatörü", department: "Etkinlik ve Organizasyon", email: "", phone: "", image_path: "/assets/doga_naz_yilmaz.png", sort_order: 6, is_board: 0 },
+  { id: 5, name: "Örnek Koordinatör 2", role_title: "Etkinlik ve Org. Koordinatörü", department: "Etkinlik ve Org.", email: "", phone: "", image_path: "/assets/doga_naz_yilmaz.png", sort_order: 6, is_board: 0 },
 ];
 
 export const demoEvents = [
@@ -52,7 +52,7 @@ export const demoSettings = [
 export const demoUsers = [
   { id: 1, username: "admin", display_name: "Başkan", role: "admin", department: null, created_at: "2026-01-01" },
   { id: 2, username: "medya-koord", display_name: "Medya Koordinatör", role: "koordinator", department: "Medya ve IT", created_at: "2026-01-15" },
-  { id: 3, username: "etkinlik-koord", display_name: "Etkinlik Koordinatör", role: "koordinator", department: "Etkinlik ve Organizasyon", created_at: "2026-01-15" },
+  { id: 3, username: "etkinlik-koord", display_name: "Etkinlik Koordinatör", role: "koordinator", department: "Etkinlik ve Org.", created_at: "2026-01-15" },
 ];
 
 export const demoUGZSettings = [

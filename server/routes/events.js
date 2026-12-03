@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import db from '../db.js';
 import { requireAuth, requireAdmin, requireDirektor, requireKoordinator } from '../auth.js';
-import { validateAssetPath } from '../validate.js';
+import { validateAssetPath, checkFields } from '../validate.js';
 import { UPCOMING_WHERE, PAST_WHERE } from '../lib/eventFilters.js';
 
 const router = Router();
@@ -33,6 +33,7 @@ router.get('/:id', (req, res) => {
 // POST /api/events — editor+
 router.post('/', requireKoordinator, (req, res) => {
   const { title, date, location, category, description, color, is_upcoming, sort_order, image_path } = req.body;
+  { const e = checkFields(req.body, { title: 200, date: 100, location: 200, category: 50, description: 10000, color: 50, image_path: 300 }); if (e) return res.status(400).json({ error: e }); }
   if (!title) return res.status(400).json({ error: 'Başlık gerekli' });
   if (image_path && !validateAssetPath(image_path)) return res.status(400).json({ error: 'Geçersiz görsel yolu' });
 
@@ -50,6 +51,7 @@ router.put('/:id', requireKoordinator, (req, res) => {
   if (!existing) return res.status(404).json({ error: 'Etkinlik bulunamadı' });
 
   const { title, date, location, category, description, color, is_upcoming, sort_order, image_path } = req.body;
+  { const e = checkFields(req.body, { title: 200, date: 100, location: 200, category: 50, description: 10000, color: 50, image_path: 300 }); if (e) return res.status(400).json({ error: e }); }
   if (image_path && !validateAssetPath(image_path)) return res.status(400).json({ error: 'Geçersiz görsel yolu' });
   db.prepare(
     'UPDATE events SET title=?, date=?, location=?, category=?, description=?, color=?, is_upcoming=?, sort_order=?, image_path=? WHERE id=?'

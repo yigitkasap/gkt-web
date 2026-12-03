@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import db from '../db.js';
 import { requireAuth, requireAdmin, requireKoordinator, optionalAuth } from '../auth.js';
-import { validateUrl, validateAssetPath } from '../validate.js';
+import { validateUrl, validateAssetPath, checkFields } from '../validate.js';
 
 const router = Router();
 
@@ -38,11 +38,12 @@ router.get('/:id', (req, res) => {
 // POST /api/team — admin or koordinator (own dept only for koordinator)
 router.post('/', requireKoordinator, (req, res) => {
   const { name, role_title, department, image_path, phone, email, linkedin, sort_order, is_board } = req.body;
+  { const e = checkFields(req.body, { name: 150, role_title: 150, department: 100, image_path: 300, phone: 30, email: 200, linkedin: 500 }); if (e) return res.status(400).json({ error: e }); }
   if (!name) return res.status(400).json({ error: 'İsim gerekli' });
   if (req.user.role === 'koordinator' && department !== req.user.department) {
     return res.status(403).json({ error: 'Sadece kendi departmanınıza üye ekleyebilirsiniz' });
   }
-  if (linkedin && !validateUrl(linkedin)) return res.status(400).json({ error: 'LinkedIn URL http(s) ile başlamalı' });
+  if (linkedin && !(validateUrl(linkedin) && /^https:/i.test(linkedin.trim()))) return res.status(400).json({ error: 'LinkedIn bağlantısı https:// ile başlamalı' });
   if (image_path && !validateAssetPath(image_path)) return res.status(400).json({ error: 'Geçersiz görsel yolu' });
   const autoBoard = department === 'Yönetim Kurulu' ? 1 : 0;
   const result = db.prepare(
@@ -63,10 +64,11 @@ router.put('/:id', requireAuth, (req, res) => {
     return res.status(403).json({ error: 'Sadece kendi departmanınızdaki üyeleri düzenleyebilirsiniz' });
   }
   const { name, role_title, department, image_path, phone, email, linkedin, sort_order, is_board } = req.body;
+  { const e = checkFields(req.body, { name: 150, role_title: 150, department: 100, image_path: 300, phone: 30, email: 200, linkedin: 500 }); if (e) return res.status(400).json({ error: e }); }
   if (req.user.role !== 'admin' && department != null && department !== existing.department) {
     return res.status(403).json({ error: 'Üyeyi başka bir departmana yalnızca admin taşıyabilir' });
   }
-  if (linkedin && !validateUrl(linkedin)) return res.status(400).json({ error: 'LinkedIn URL http(s) ile başlamalı' });
+  if (linkedin && !(validateUrl(linkedin) && /^https:/i.test(linkedin.trim()))) return res.status(400).json({ error: 'LinkedIn bağlantısı https:// ile başlamalı' });
   if (image_path && !validateAssetPath(image_path)) return res.status(400).json({ error: 'Geçersiz görsel yolu' });
   const finalDept = department ?? existing.department;
   const autoBoard = finalDept === 'Yönetim Kurulu' ? 1 : 0;

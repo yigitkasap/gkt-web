@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import db from '../db.js';
 import { requireAuth, requireAdmin, requireKoordinator } from '../auth.js';
-import { validateAssetPath } from '../validate.js';
+import { validateAssetPath, checkFields } from '../validate.js';
 
 const router = Router();
 
@@ -18,6 +18,7 @@ router.get('/', (req, res) => {
 // POST /api/sponsors — editor+
 router.post('/', requireKoordinator, (req, res) => {
   const { name, logo_path, category, sort_order } = req.body;
+  { const e = checkFields(req.body, { name: 150, logo_path: 300, category: 50 }); if (e) return res.status(400).json({ error: e }); }
   if (!name) return res.status(400).json({ error: 'İsim gerekli' });
   if (logo_path && !validateAssetPath(logo_path)) return res.status(400).json({ error: 'Geçersiz logo yolu' });
   if (category != null && !VALID_SPONSOR_CATEGORIES.includes(category)) return res.status(400).json({ error: 'Geçersiz kategori' });
@@ -34,6 +35,7 @@ router.put('/:id', requireKoordinator, (req, res) => {
   if (!existing) return res.status(404).json({ error: 'Sponsor bulunamadı' });
 
   const { name, logo_path, category, sort_order } = req.body;
+  { const e = checkFields(req.body, { name: 150, logo_path: 300, category: 50 }); if (e) return res.status(400).json({ error: e }); }
   if (logo_path && !validateAssetPath(logo_path)) return res.status(400).json({ error: 'Geçersiz logo yolu' });
   if (category != null && !VALID_SPONSOR_CATEGORIES.includes(category)) return res.status(400).json({ error: 'Geçersiz kategori' });
   db.prepare('UPDATE sponsors SET name=?, logo_path=?, category=?, sort_order=? WHERE id=?').run(

@@ -28,7 +28,7 @@ router.post('/', requireKoordinator, (req, res) => {
   try {
     const { name, prize, winner_name, backup_names, raffle_date, image_path, sort_order, is_visible } = req.body;
     const n = (name || '').trim();
-    if (n.length < 2 || n.length > 200) return res.status(400).json({ error: 'Çekiliş adı 2-200 karakter olmalı' });
+    if (n.length < 2 || n.length > 200) return res.status(400).json({ error: 'Kura adı 2-200 karakter olmalı' });
     if (prize && prize.length > 300) return res.status(400).json({ error: 'Ödül max 300 karakter' });
     if (winner_name && winner_name.length > 200) return res.status(400).json({ error: 'Kazanan adı max 200 karakter' });
     if (backup_names && backup_names.length > 5000) return res.status(400).json({ error: 'Yedek listesi max 5000 karakter' });
@@ -44,10 +44,10 @@ router.post('/', requireKoordinator, (req, res) => {
 router.put('/:id', requireKoordinator, (req, res) => {
   try {
     const existing = db.prepare('SELECT * FROM raffles WHERE id = ?').get(req.params.id);
-    if (!existing) return res.status(404).json({ error: 'Çekiliş bulunamadı' });
+    if (!existing) return res.status(404).json({ error: 'Kayıt bulunamadı' });
     const { name, prize, winner_name, backup_names, raffle_date, image_path, sort_order, is_visible } = req.body;
     const n = name != null ? (name || '').trim() : existing.name;
-    if (n.length < 2 || n.length > 200) return res.status(400).json({ error: 'Çekiliş adı 2-200 karakter olmalı' });
+    if (n.length < 2 || n.length > 200) return res.status(400).json({ error: 'Kura adı 2-200 karakter olmalı' });
     if (prize != null && prize.length > 300) return res.status(400).json({ error: 'Ödül max 300 karakter' });
     if (winner_name != null && winner_name.length > 200) return res.status(400).json({ error: 'Kazanan adı max 200 karakter' });
     if (backup_names != null && backup_names.length > 5000) return res.status(400).json({ error: 'Yedek listesi max 5000 karakter' });
@@ -72,7 +72,7 @@ router.put('/:id', requireKoordinator, (req, res) => {
 router.delete('/:id', requireAdmin, (req, res) => {
   try {
     const result = db.prepare('DELETE FROM raffles WHERE id = ?').run(req.params.id);
-    if (result.changes === 0) return res.status(404).json({ error: 'Çekiliş bulunamadı' });
+    if (result.changes === 0) return res.status(404).json({ error: 'Kayıt bulunamadı' });
     res.json({ success: true });
   } catch { res.status(500).json({ error: 'Sunucu hatası' }); }
 });

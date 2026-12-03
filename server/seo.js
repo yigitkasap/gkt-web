@@ -248,13 +248,14 @@ export function renderPage(pathname, distPath) {
     pg = { path: pathname, title: 'Sayfa bulunamadı | Akdeniz GKT', description: 'Aradığınız sayfa bulunamadı. Anasayfaya dönerek Akdeniz GKT etkinliklerine, blog yazılarına ve iletişim bilgilerine ulaşabilirsiniz.', image: DEFAULT_IMAGE, robots: 'noindex, follow', ld: [], body: '<h1>Sayfa bulunamadı</h1><p><a href="/">Anasayfaya dön</a></p>' };
   }
   const html = template(distPath)
-    .replace('</head>', `    ${headTags(pg, status)}\n  </head>`)
-    .replace('<div id="root"></div>', `<div id="root"><div style="${SNAPSHOT_STYLE}">${navHtml()}<main>${pg.body}</main></div></div>`);
+    // Fonksiyonla değiştirilir: başlık/içerikteki `$&`, `$'` gibi dizgeler özel desen olarak yorumlanmasın
+    .replace('</head>', () => `    ${headTags(pg, status)}\n  </head>`)
+    .replace('<div id="root"></div>', () => `<div id="root"><div style="${SNAPSHOT_STYLE}">${navHtml()}<main>${pg.body}</main></div></div>`);
   return { status, html };
 }
 
 // Uygulama yolları: arama motoruna kapalı, anlık görüntü yok.
 export function renderApp(distPath, title = 'Yönetim Paneli | Akdeniz GKT') {
-  const html = template(distPath).replace('</head>', `    <title>${esc(title)}</title>\n    <meta name="robots" content="noindex, nofollow">\n  </head>`);
+  const html = template(distPath).replace('</head>', () => `    <title>${esc(title)}</title>\n    <meta name="robots" content="noindex, nofollow">\n  </head>`);
   return { status: 200, html };
 }

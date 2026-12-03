@@ -27,7 +27,6 @@ function scanDir(dir, prefix = '/assets') {
       results.push({
         filename: entry.name,
         path: relativePath,
-        fullDiskPath: fullPath,
         size: stats.size,
         sizeFormatted: formatSize(stats.size),
         type: getMimeType(path.extname(entry.name)),

@@ -22,6 +22,10 @@ router.put('/', requireAdmin, (req, res) => {
   const { key, value } = req.body;
   if (!key || typeof key !== 'string' || !/^[a-z0-9_]{1,64}$/.test(key)) return res.status(400).json({ error: 'Geçersiz ayar anahtarı' });
   if (value != null && String(value).length > 20000) return res.status(400).json({ error: 'Ayar değeri çok uzun' });
+  // Sosyal medya bağlantıları sitede tıklanabilir link olur: yalnızca https (javascript:, http: vb. reddedilir)
+  if (key.startsWith('social_') && value && !/^https:\/\/[^\s<>"']{3,490}$/i.test(String(value).trim())) {
+    return res.status(400).json({ error: 'Sosyal medya bağlantısı https:// ile başlamalı' });
+  }
 
   db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = ?').run(key, value, value);
   res.json({ key, value });

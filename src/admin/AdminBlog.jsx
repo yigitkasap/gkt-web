@@ -8,6 +8,9 @@ import MediaPicker from './MediaPicker';
 const CATEGORIES = ['Duyuru', 'Haber', 'Etkinlik', 'Röportaj'];
 const EMPTY = { title: '', date: '', category: '', excerpt: '', content: '', is_featured: 0, cover_image: '', is_published: 1 };
 const MAX_FEATURED = 3;
+// Editöre yüklenen içerik de temizlenir (sunucudaki izin listesiyle aynı): kayıtlı içerik panelde betik çalıştıramaz.
+const EDITOR_PURIFY = { ALLOWED_TAGS: ['p','br','h2','h3','h4','strong','b','em','i','u','ul','ol','li','a','hr','blockquote','code','span','div'], ALLOWED_ATTR: ['href','title','target','rel'], ALLOW_DATA_ATTR: false };
+const cleanForEditor = (html) => DOMPurify.sanitize(html || '', EDITOR_PURIFY);
 
 function RichEditor({ value, onChange }) {
   const editorRef = useRef(null);
@@ -19,12 +22,12 @@ function RichEditor({ value, onChange }) {
   useEffect(() => {
     // Load content when value changes externally (e.g. opening a different post)
     if (editorRef.current && value !== lastExternalValue.current) {
-      editorRef.current.innerHTML = value || '';
+      editorRef.current.innerHTML = cleanForEditor(value);
       setCharCount(editorRef.current.innerText.length);
       lastExternalValue.current = value;
       initializedRef.current = true;
     } else if (editorRef.current && !initializedRef.current && value) {
-      editorRef.current.innerHTML = value;
+      editorRef.current.innerHTML = cleanForEditor(value);
       setCharCount(editorRef.current.innerText.length);
       initializedRef.current = true;
     }
