@@ -52,7 +52,7 @@ Paketler: `C:\dev\gkt-web-yayin\gece\`
 2. `1-uygulama-akdenizg.zip` dosyasını yükle → Extract (üzerine yazar). Pakette veritabanı ya da `.env` yok.
 3. Setup Node.js App → **Run NPM Install** (sharp ve güvenlik güncellemeleri) → **Restart**.
 
-**B. `public_html`**
+**B. Statik dosyalar** — ⚠️ Düzeltme (3 Aralık): doğru klasör `public_html` değil, `/home/akdenizg/akdenizg/public`.
 4. `2-public_html.zip` dosyasını `public_html`'e yükle → Extract. İçinde robots, llms ve sıkıştırılmış etkinlik/faaliyet görselleri var.
 5. Varsa `public_html/assets/team/` ve `public_html/assets/ugz*` dosyalarını sil (eski kadro fotoğrafları ve 31 MB video).
 

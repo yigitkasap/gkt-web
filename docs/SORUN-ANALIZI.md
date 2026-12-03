@@ -48,7 +48,7 @@ Ayrıntı: `docs/SEO-YAPAY-ZEKA.md`.
 
 ## 5–6. Medya ve önbellek
 - `public/assets/events` ve `activities` görselleri aynı adla yeniden sıkıştırıldı (en büyüğü 6,4 MB → 137 KB). Veritabanındaki yollar değişmedi.
-- **Dikkat:** Canlıda bu görselleri LiteSpeed doğrudan `public_html/assets/` altından veriyor. Sıkıştırılmış kopyalar oraya da yüklenmeli (yayın paketi 2).
+- **Dikkat:** Canlıda bu görselleri LiteSpeed doğrudan uygulama klasöründeki `public/assets/` (`/home/akdenizg/akdenizg/public`) altından veriyor (3 Aralık 2026'da doğrulandı; `public_html` değil). Sıkıştırılmış kopyalar oraya yüklenmeli; `assets/uploads` panel yüklemeleridir, silinmez.
 - **Öneri:** Panelden yüklenen görseller zaten 1200 px'e küçültülüyor; WebP çıktısı eklenirse %30 daha küçülür.
 - `staj-programlari.png` (1 MB) PNG kalitesiyle küçülmedi; JPG/WebP'ye çevrilmesi önerilir (DB yolu değişeceği için panelden güncellenmeli).
 

@@ -4,7 +4,7 @@ Akdeniz Üniversitesi Girişimcilik ve Kariyer Topluluğu (GKT) web sitesi ve y�
 
 - **Ön yüz:** React 18 + Vite + Tailwind 3 (`src/`), yönetim paneli `src/admin/`
 - **Sunucu:** Express 5 + sql.js/SQLite (`server/`), sunucu tarafı SEO katmanı `server/seo.js`
-- **Barındırma:** cPanel Node.js uygulaması (uygulama kökü `akdenizg`, başlangıç dosyası `app.cjs`); bazı statik dosyalar `public_html` altından LiteSpeed ile sunulur
+- **Barındırma:** cPanel Node.js uygulaması (uygulama kökü `akdenizg`, başlangıç dosyası `app.cjs`); statik dosyalar (robots, llms, `assets/`) LiteSpeed tarafından uygulama klasöründeki `public/` (`/home/akdenizg/akdenizg/public`) altından sunulur — `public_html` değil. Panel yüklemeleri `public/assets/uploads` içindedir, silinmez.
 
 ## Geliştirme
 ```bash
