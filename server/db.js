@@ -329,6 +329,49 @@ db.exec(`
     sort_order INTEGER DEFAULT 0,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
+
+  -- Hediye kurası: etkinlikte QR ile katılım, panelde kura (MPİ yönetmeliği md. 2/1-a:
+  -- yalnızca toplantıya katılanlar arasında, toplantı içinde başlayıp biten).
+  CREATE TABLE IF NOT EXISTS hediye_kuralari (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    prize TEXT DEFAULT '',
+    token TEXT NOT NULL UNIQUE,
+    room_code TEXT NOT NULL,
+    status TEXT DEFAULT 'taslak',
+    winner_count INTEGER DEFAULT 0,
+    backup_count INTEGER DEFAULT 0,
+    raffle_id INTEGER,
+    created_by INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    opened_at TEXT,
+    closed_at TEXT,
+    drawn_at TEXT,
+    saved_at TEXT,
+    purged_at TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS hediye_katilimcilar (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kura_id INTEGER NOT NULL,
+    full_name TEXT NOT NULL,
+    student_no TEXT NOT NULL,
+    department TEXT NOT NULL,
+    publish_ok INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(kura_id, student_no)
+  );
+
+  CREATE TABLE IF NOT EXISTS hediye_sonuclar (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kura_id INTEGER NOT NULL,
+    katilimci_id INTEGER,
+    position INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    full_name TEXT NOT NULL,
+    department TEXT DEFAULT '',
+    publish_ok INTEGER DEFAULT 0
+  );
 `);
 
 // ═══════ MIGRATIONS ═══════

@@ -36,7 +36,8 @@ const ekle = (seviye, alan, mesaj, yer = '') => bulgular.push({ seviye, alan, me
 const sh = (cmd) => execSync(cmd, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
 
 // ─────────────────────────────────────────────── 1. Repo: sırlar ve takip edilmemesi gereken dosyalar
-const tracked = sh('git ls-files').split('\n').filter(Boolean);
+// Commit'lenmemiş yeni dosyalar da denetlenir (yok sayılanlar hariç); yoksa yeni rota commit'ten önce gözden kaçar.
+const tracked = [...new Set([...sh('git ls-files').split('\n'), ...sh('git ls-files --others --exclude-standard').split('\n')])].filter(Boolean);
 const metinDosyasi = (f) => /\.(m?js|cjs|jsx|ts|json|md|txt|html|css|sh|ps1|yml|yaml|env|example|conf|htaccess)$/i.test(f) || !path.extname(f);
 const okunur = tracked.filter(f => metinDosyasi(f) && !f.endsWith('package-lock.json') && fs.existsSync(path.join(ROOT, f)));
 
@@ -120,7 +121,9 @@ for (const f of kodDosyalari) {
     satirlar.forEach((s, i) => {
       const m = s.match(/router\.(post|put|patch|delete)\(\s*['"`]([^'"`]+)['"`]\s*,\s*([A-Za-z]+)?/);
       if (!m) return;
-      const acikRotalar = ['auth.js POST /login', 'auth.js POST /super-login', 'messages.js POST /'];
+      // Bilinçli herkese açık yazma rotaları (kendi hız sınırı ve doğrulaması var).
+      // hediyeKurasi katil: QR ile gelen katılımcı; tahmin edilemeyen anahtar + salon kodu + öğrenci no başına tek kayıt.
+      const acikRotalar = ['auth.js POST /login', 'auth.js POST /super-login', 'messages.js POST /', 'hediyeKurasi.js POST /k/:token/katil'];
       const anahtar = `${path.basename(f)} ${m[1].toUpperCase()} ${m[2]}`;
       if (!/^require[A-Z]/.test(m[3] || '') && !acikRotalar.includes(anahtar)) ekle('KRİTİK', 'yetki', `yetki kontrolü olmayan yazma rotası: ${m[1].toUpperCase()} ${m[2]}`, `${f}:${i + 1}`);
     });

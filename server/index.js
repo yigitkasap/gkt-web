@@ -19,6 +19,7 @@ import eventsRoutes from './routes/events.js';
 import blogRoutes from './routes/blog.js';
 import sponsorsRoutes from './routes/sponsors.js';
 import clubcardRoutes from './routes/clubcard.js';
+import hediyeKurasiRoutes, { purgeOldEntries } from './routes/hediyeKurasi.js';
 import settingsRoutes from './routes/settings.js';
 import messagesRoutes from './routes/messages.js';
 import milestonesRoutes from './routes/milestones.js';
@@ -82,6 +83,9 @@ const isDev = process.env.NODE_ENV !== 'production';
 app.use('/api/', rateLimit({
   windowMs: 60 * 1000,
   max: isDev ? 1000 : 100,
+  // Hediye kurası katılım uçları: kampüs Wi-Fi'ında yüzlerce öğrenci aynı IP'den gelir;
+  // bu uçların kendi (geniş) sınırı routes/hediyeKurasi.js içinde.
+  skip: (req) => req.path.startsWith('/hediye-kurasi/k/'),
   message: { error: 'Çok fazla istek. Lütfen bekleyin.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -162,6 +166,10 @@ app.use('/api/events', eventsRoutes);
 app.use('/api/blog', blogRoutes);
 app.use('/api/sponsors', sponsorsRoutes);
 app.use('/api/clubcard', clubcardRoutes);
+app.use('/api/hediye-kurasi', hediyeKurasiRoutes);
+// KVKK: 30 günü dolan katılımcı kayıtlarını açılışta ve 6 saatte bir sil
+purgeOldEntries();
+setInterval(purgeOldEntries, 6 * 3600e3).unref();
 app.use('/api/settings', settingsRoutes);
 app.use('/api/messages', (req, res, next) => { if (req.method === 'POST' && !req.headers.authorization) messageLimiter(req, res, next); else next(); }, messagesRoutes);
 app.use('/api/milestones', milestonesRoutes);
